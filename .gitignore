@@ -18,3 +18,8 @@ next-env.d.ts
 
 # private internal business/pricing notes (keep local only)
 PREMIUM_UPSELL_ROADMAP.md
+
+# local auto-start runtime logs & current quick tunnel URL
+logs/
+LIVE_URL.txt
+scripts/.pobo-autostart.lock
