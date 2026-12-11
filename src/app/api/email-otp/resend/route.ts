@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  emailOtpStore,
+  generateOtpCode,
+  isValidEmail,
+  normalizeEmail,
+} from '@/lib/otpStore';
+import { sendOtpEmail } from '@/lib/mailer';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const cleanEmail = normalizeEmail(body?.email);
+    const playerName = String(body?.name || 'Player').trim() || 'Player';
+
+    if (!cleanEmail) {
+      return NextResponse.json(
+        { success: false, error: 'Email address is required' },
+        { status: 400 }
+      );
+    }
+
+    if (!isValidEmail(cleanEmail)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid email address format' },
+        { status: 400 }
+      );
+    }
+
+    emailOtpStore.delete(cleanEmail);
+
+    const now = Date.now();
+    const code = generateOtpCode();
+    const expiresAt = now + 10 * 60 * 1000;
+
+    emailOtpStore.set(cleanEmail, {
+      code,
+      email: cleanEmail,
+      name: playerName,
+      expiresAt,
+      attempts: 0,
+      createdAt: now,
+    });
+
+    const mailResult = await sendOtpEmail({
+      to: cleanEmail,
+      name: playerName,
+      code,
+      isResend: true,
+    });
+
+    const showPreview =
+      mailResult.deliveryStatus === 'simulation_mode' ||
+      (mailResult.deliveryStatus === 'smtp_failed' && process.env.NODE_ENV !== 'production') ||
+      process.env.OTP_SHOW_PREVIEW_CODE === 'true';
+
+    return NextResponse.json({
+      success: true,
+      message: mailResult.sent
+        ? 'New verification code sent to your email'
+        : 'New verification code generated (local preview mode)',
+      email: cleanEmail,
+      ...(showPreview ? { code } : {}),
+      expiresInSeconds: 600,
+      deliveryStatus: mailResult.deliveryStatus,
+      provider: mailResult.provider,
+      ...(mailResult.error ? { smtpError: mailResult.error } : {}),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Internal server error';
+    console.error('Error resending Email OTP:', error);
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
+  }
+}

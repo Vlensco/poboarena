@@ -1,0 +1,20 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+next-env.d.ts
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# uploaded event photos
+/uploads
+.superpowers/
+.playwright-mcp/
+*.tsbuildinfo
+
+# private internal business/pricing notes (keep local only)
+PREMIUM_UPSELL_ROADMAP.md

@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+}
+
+body {
+  overscroll-behavior-y: contain;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Oswald", "Plus Jakarta Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.pobo-root {
+  --pobo-obsidian: #0d0d0f;
+  --pobo-obsidian-surface: #16171b;
+  --pobo-obsidian-surface-hover: #23252d;
+  --pobo-obsidian-border: #262830;
+  --pobo-obsidian-border-hover: #525666;
+  --pobo-obsidian-ink: #ffffff;
+  --pobo-obsidian-muted: #b4b4bc;
+  --pobo-obsidian-dim: #8e909c;
+
+  --pobo-bg: #ffffff;
+  --pobo-surface: #f6f6f4;
+  --pobo-surface-elevated: #ffffff;
+  --pobo-ink: #111113;
+  --pobo-ink-muted: #4b4b52;
+  --pobo-border: #e2e2de;
+  --pobo-border-strong: #111113;
+
+  --pobo-accent: #ed3237;
+  --pobo-accent-cta: #d12328;
+  --pobo-accent-cta-hover: #b51c20;
+  --pobo-accent-ink: #c61f24;
+  --pobo-accent-soft: #fef2f2;
+  --pobo-accent-border: #fca5a5;
+
+  --pobo-success: #047857;
+  --pobo-success-soft: #ecfdf5;
+  --pobo-success-border: #a7f3d0;
+
+  --pobo-warning: #92400e;
+  --pobo-warning-soft: #fffbeb;
+  --pobo-warning-border: #fde68a;
+
+  --pobo-danger: #991b1b;
+  --pobo-danger-soft: #fef2f2;
+  --pobo-danger-border: #fecaca;
+
+  --pobo-skel-base: #e7e7e2;
+  --pobo-skel-shine: #f6f6f3;
+
+  background-color: var(--pobo-bg);
+  color: var(--pobo-ink);
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.pobo-root[data-pobo-theme="dark"] {
+  --pobo-bg: #131417;
+  --pobo-surface: #1a1b20;
+  --pobo-surface-elevated: #1e2026;
+  --pobo-ink: #f4f4f5;
+  --pobo-ink-muted: #a7a7b2;
+  --pobo-border: #2a2c34;
+  --pobo-border-strong: #6b707b;
+
+  --pobo-accent-ink: #f87171;
+  --pobo-accent-soft: #291416;
+  --pobo-accent-border: #6b2429;
+
+  --pobo-success: #34d399;
+  --pobo-success-soft: #0e241d;
+  --pobo-success-border: #1d4d3d;
+
+  --pobo-warning: #fbbf24;
+  --pobo-warning-soft: #261d0e;
+  --pobo-warning-border: #594114;
+
+  --pobo-danger: #f87171;
+  --pobo-danger-soft: #2a1416;
+  --pobo-danger-border: #632429;
+
+  --pobo-skel-base: #23252d;
+  --pobo-skel-shine: #323542;
+}
+
+.pobo-display {
+  font-family: "Oswald", "Plus Jakarta Sans", sans-serif;
+}
+
+.pobo-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+.pobo-hero-headline {
+  letter-spacing: -0.02em;
+  font-size: clamp(2.25rem, 5.2vw, 3.85rem);
+  line-height: 0.94;
+}
+
+.pobo-scoreboard-code {
+  letter-spacing: -0.015em;
+  font-size: clamp(1.85rem, 4.2vw, 3.25rem);
+  line-height: 0.96;
+}
+
+.pobo-scoreboard-pct {
+  font-size: clamp(2.25rem, 4.5vw, 3.6rem);
+  line-height: 0.9;
+}
+
+.pobo-slash-bar {
+  transform: skew(-14deg);
+}
+
+.pobo-tear-line {
+  border-top: 2px dashed var(--pobo-border);
+}
+
+.pobo-card {
+  background-color: var(--pobo-surface-elevated);
+  border: 1px solid var(--pobo-border);
+  border-top: 3px solid var(--pobo-border-strong);
+  color: var(--pobo-ink);
+}
+
+.pobo-card-subtle {
+  background-color: var(--pobo-surface-elevated);
+  border: 1px solid var(--pobo-border);
+  color: var(--pobo-ink);
+}
+
+.pobo-subsurface {
+  background-color: var(--pobo-surface);
+  border: 1px solid var(--pobo-border);
+  color: var(--pobo-ink);
+}
+
+.pobo-input {
+  background-color: var(--pobo-bg);
+  border: 1px solid var(--pobo-border);
+  color: var(--pobo-ink);
+}
+
+.pobo-input:focus {
+  outline: none;
+  border-color: var(--pobo-border-strong);
+}
+
+.pobo-input::placeholder {
+  color: #63636c;
+}
+
+@keyframes pobo-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.pobo-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--pobo-skel-base, #e7e7e2) 25%,
+    var(--pobo-skel-shine, #f6f6f3) 50%,
+    var(--pobo-skel-base, #e7e7e2) 75%
+  );
+  background-size: 200% 100%;
+  animation: pobo-shimmer 1.45s ease-in-out infinite;
+}
+
+.pobo-skeleton-dark {
+  background: linear-gradient(90deg, #191a20 25%, #2a2d38 50%, #191a20 75%);
+  background-size: 200% 100%;
+  animation: pobo-shimmer 1.45s ease-in-out infinite;
+}
+
+@keyframes pobo-reload-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.pobo-reload-bar-thumb {
+  width: 32%;
+  animation: pobo-reload-sweep 1.05s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pobo-skeleton,
+  .pobo-skeleton-dark,
+  .pobo-reload-bar-thumb {
+    animation: none;
+  }
+}
