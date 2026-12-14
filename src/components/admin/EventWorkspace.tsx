@@ -56,7 +56,7 @@ export const EventWorkspace: React.FC = () => {
   const evt = state.currentEvent;
   const football = isFootballEvent(evt);
   const fmt = getEventFormat(evt);
-  const fmtLabel = fmt === 'team_tournament' ? 'Daftar Per Tim' : fmt === 'seminar' ? 'Seminar / QR' : 'Fun Match (Acak Tim)';
+  const fmtLabel = fmt === 'seminar' ? 'Seminar / QR' : 'Acak Tim';
   const tabs = TABS.filter(t => football || !t.footballOnly);
   const effectiveTab: Tab = !football && TABS.find(t => t.key === tab)?.footballOnly ? 'overview' : tab;
   const cd = countdownLabel(evt.date);

@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, ImagePlus, Link2, Re
 import { usePoboApp } from '@/context/PoboContext';
 import { Button, Card, EmptyState, SectionHeader, inputCls } from './ui';
 
-/** Shrinks a photo to max `maxSide` px JPEG so uploads stay fast on mobile data. */
+/** Shrinks a photo to max `maxSide` px WebP (with JPEG fallback) so uploads stay fast and lightweight. */
 export async function resizeImage(file: File, maxSide = 1600): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -14,7 +14,14 @@ export async function resizeImage(file: File, maxSide = 1600): Promise<Blob> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   return new Promise((resolve, reject) =>
-    canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Gagal memproses foto'))), 'image/jpeg', 0.82)
+    canvas.toBlob(
+      b => {
+        if (b) return resolve(b);
+        canvas.toBlob(jb => (jb ? resolve(jb) : reject(new Error('Gagal memproses foto'))), 'image/jpeg', 0.84);
+      },
+      'image/webp',
+      0.85
+    )
   );
 }
 
@@ -41,8 +48,10 @@ export const EventPhotos: React.FC = () => {
     try {
       let i = 0;
       for (const f of Array.from(files)) {
-        setProgress(`Memproses ${++i}/${files.length}…`);
-        form.append('files', new File([await resizeImage(f)], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+        setProgress(`Konversi WebP ${++i}/${files.length}…`);
+        const blob = await resizeImage(f, 1600);
+        const ext = blob.type === 'image/webp' ? '.webp' : '.jpg';
+        form.append('files', new File([blob], f.name.replace(/\.[^.]+$/, '') + ext, { type: blob.type || 'image/webp' }));
       }
       setProgress('Mengunggah…');
       const res = await fetch('/api/admin/photos', { method: 'POST', body: form });

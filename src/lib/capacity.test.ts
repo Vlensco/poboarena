@@ -28,7 +28,7 @@ test('non-football events use total participants', () => {
   assert.equal(serverCapacity(e, counts({ FORWARD: 2 }), 'FORWARD'), false);
 });
 
-test('event format resolution handles fun_match, seminar, coaching, and team_tournament', () => {
+test('event format resolution handles fun_match, seminar, coaching, and tournament (merged into Acak Tim)', () => {
   const fun = evt({ category: 'football' });
   assert.equal(getEventFormat(fun), 'fun_match');
   assert.equal(isFootballEvent(fun), true);
@@ -45,7 +45,7 @@ test('event format resolution handles fun_match, seminar, coaching, and team_tou
   assert.equal(isFootballEvent(coachFootball), true);
 
   const cup = evt({ category: 'tournament' });
-  assert.equal(getEventFormat(cup), 'team_tournament');
-  assert.equal(isTeamTournament(cup), true);
+  assert.equal(getEventFormat(cup), 'fun_match');
+  assert.equal(isTeamTournament(cup), false);
   assert.equal(isFootballEvent(cup), true);
 });

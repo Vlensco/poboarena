@@ -1,6 +1,16 @@
 export type Position = 'FORWARD' | 'MIDFIELD' | 'BACK' | 'GK';
 export type CountryCode = 'id' | 'sg' | 'my';
 export type LocaleLang = 'id' | 'en';
+export type AdminRole = 'superadmin' | 'admin';
+
+export interface AdminProfile {
+  id: number;
+  username: string;
+  email: string;
+  role: AdminRole;
+  isActive: boolean;
+  createdAt?: string;
+}
 export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'] as const;
 export type ShirtSize = (typeof SHIRT_SIZES)[number];
 

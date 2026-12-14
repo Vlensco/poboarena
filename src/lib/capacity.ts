@@ -3,12 +3,11 @@ import type { EventFormat, MatchdayEvent, Position } from '../types';
 export const POSITIONS: Position[] = ['GK', 'BACK', 'MIDFIELD', 'FORWARD'];
 export const POSITION_LABEL: Record<Position, string> = { GK: 'GK', BACK: 'Belakang', MIDFIELD: 'Tengah', FORWARD: 'Depan' };
 
-/** Resolves the operational registration mode for an event, falling back to category defaults. */
+/** Resolves the operational registration mode for an event, falling back to category defaults.
+ *  Both Matchday and Tournament events use individual registration + balanced team draw (Acak Tim). */
 export function getEventFormat(evt: Pick<MatchdayEvent, 'eventFormat' | 'category'>): EventFormat {
-  if (evt.eventFormat === 'fun_match' || evt.eventFormat === 'seminar' || evt.eventFormat === 'team_tournament') {
-    return evt.eventFormat;
-  }
-  if (evt.category === 'tournament') return 'team_tournament';
+  if (evt.eventFormat === 'seminar') return 'seminar';
+  if (evt.eventFormat === 'fun_match' || evt.eventFormat === 'team_tournament') return 'fun_match';
   if (evt.category === 'workshop' || evt.category === 'community' || evt.category === 'coaching') return 'seminar';
   return 'fun_match';
 }
@@ -17,8 +16,8 @@ export function isSeminarEvent(evt: Pick<MatchdayEvent, 'eventFormat' | 'categor
   return getEventFormat(evt) === 'seminar';
 }
 
-export function isTeamTournament(evt: Pick<MatchdayEvent, 'eventFormat' | 'category'>): boolean {
-  return getEventFormat(evt) === 'team_tournament';
+export function isTeamTournament(_evt: Pick<MatchdayEvent, 'eventFormat' | 'category'>): boolean {
+  return false;
 }
 
 export function isFootballEvent(evt: Pick<MatchdayEvent, 'eventFormat' | 'category'>): boolean {

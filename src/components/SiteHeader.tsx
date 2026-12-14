@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Globe, LogOut, Moon, RefreshCw, Search, Sun, User, X } from 'lucide-react';
+import { Globe, LogOut, Moon, Search, Sun, User, X } from 'lucide-react';
 import { CountryCode, LocaleLang, UserAccount } from '../types';
 import { usePoboApp } from '../context/PoboContext';
 import { getCopy, SUPPORTED_COUNTRIES } from '../lib/i18n';
@@ -43,8 +43,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   const activeLang = propLang ?? ctx.lang;
   const handleSwitchCountry = propSwitchCountry ?? ctx.switchCountry;
   const handleChangeLang = propChangeLang ?? ctx.setLang;
-  const { searchQuery, setSearchQuery, contentTheme, toggleContentTheme, isCustomReloading, triggerCustomReload } = ctx;
+  const { searchQuery, setSearchQuery, contentTheme, toggleContentTheme } = ctx;
   const copy = getCopy(activeLang);
+  const canViewArchive = Boolean(currentUser || isAdmin);
 
   const navBtnClass = (isActive: boolean) =>
     `px-2.5 lg:px-3 h-8 lg:h-10 inline-flex items-center text-xs font-semibold uppercase tracking-wider transition whitespace-nowrap cursor-pointer border-b-2 ${isActive
@@ -79,13 +80,15 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {copy.navEvents}
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigatePage('archive')}
-              className={navBtnClass(activePage === 'archive')}
-            >
-              {copy.navArchive}
-            </button>
+            {canViewArchive && (
+              <button
+                type="button"
+                onClick={() => onNavigatePage('archive')}
+                className={navBtnClass(activePage === 'archive')}
+              >
+                {copy.navArchive}
+              </button>
+            )}
             {currentUser && (
               <button
                 type="button"
@@ -173,21 +176,6 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
               </button>
             ))}
           </div>
-
-          {/* Custom Smooth Data Reload Button */}
-          <button
-            type="button"
-            onClick={() => void triggerCustomReload()}
-            disabled={isCustomReloading}
-            aria-label="Segarkan data halaman"
-            title="Segarkan data (Custom Reload)"
-            className="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 shrink-0 border border-[#2c2e38] bg-[#16171b] text-white hover:border-[#525666] disabled:opacity-70 transition-colors cursor-pointer"
-          >
-            <RefreshCw
-              className={`w-4 h-4 text-white ${isCustomReloading ? 'animate-spin' : ''}`}
-              strokeWidth={1.75}
-            />
-          </button>
 
           {/* Light / Dark Content Area Toggle matching POBO tracking site */}
           <button
@@ -304,13 +292,15 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {copy.navEvents}
             </button>
-            <button
-              type="button"
-              onClick={() => onNavigatePage('archive')}
-              className={navBtnClass(activePage === 'archive')}
-            >
-              {copy.navArchive}
-            </button>
+            {canViewArchive && (
+              <button
+                type="button"
+                onClick={() => onNavigatePage('archive')}
+                className={navBtnClass(activePage === 'archive')}
+              >
+                {copy.navArchive}
+              </button>
+            )}
             {currentUser && (
               <button
                 type="button"

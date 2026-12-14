@@ -2,7 +2,7 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['*.trycloudflare.com', '192.168.101.95'],
-  serverExternalPackages: ['nodemailer'],
+  serverExternalPackages: ['nodemailer', 'sharp'],
   images: {
     remotePatterns: [
       {

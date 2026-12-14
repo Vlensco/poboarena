@@ -7,8 +7,9 @@ import { COUNTRY_CONFIGS, getCopy, SUPPORTED_COUNTRIES } from '../lib/i18n';
 import { PoboLogo } from './PoboLogo';
 
 export const SiteFooter: React.FC = () => {
-  const { country, lang, navigateToPage, switchCountry, isAdminLoggedIn, contentTheme } = usePoboApp();
+  const { country, lang, navigateToPage, switchCountry, isAdminLoggedIn, currentUserAccount, contentTheme } = usePoboApp();
   const copy = getCopy(lang);
+  const canViewArchive = Boolean(currentUserAccount || isAdminLoggedIn);
 
   const paymentLabels =
     country === 'sg'
@@ -49,15 +50,17 @@ export const SiteFooter: React.FC = () => {
                 {copy.navEvents}
               </button>
             </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => navigateToPage('archive')}
-                className="hover:text-[var(--pobo-ink)] transition cursor-pointer"
-              >
-                {copy.navArchive}
-              </button>
-            </li>
+            {canViewArchive && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('archive')}
+                  className="hover:text-[var(--pobo-ink)] transition cursor-pointer"
+                >
+                  {copy.navArchive}
+                </button>
+              </li>
+            )}
             <li>
               <button
                 type="button"
@@ -73,7 +76,7 @@ export const SiteFooter: React.FC = () => {
                 onClick={() => navigateToPage('admin')}
                 className="hover:text-[var(--pobo-ink)] transition cursor-pointer"
               >
-                {isAdminLoggedIn ? copy.navAdmin : 'Organizer Studio'}
+                {isAdminLoggedIn ? copy.navAdmin : 'Admin Panel'}
               </button>
             </li>
           </ul>

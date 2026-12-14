@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db, saveEvent } from '@/lib/db';
+import { getAdminSession } from '@/lib/adminAuth';
 import { registrationIdFromPlayerId } from '@/lib/repo';
-import { readSession, unauthorized } from '@/lib/session';
+import { unauthorized } from '@/lib/session';
 import type { MatchdayEvent, Player } from '@/types';
 
 export const runtime = 'nodejs';
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
 
 /** Create or update an event. Player stats/status edits inside confirmed/waiting are written back to registrations. */
 export async function POST(req: NextRequest) {
-  if (!readSession(req, 'admin')) return unauthorized();
+  if (!(await getAdminSession(req))) return unauthorized();
   const { event } = (await req.json().catch(() => ({}))) as { event?: MatchdayEvent };
   if (!event?.id || !event.title) {
     return NextResponse.json({ ok: false, error: 'Data event tidak lengkap' }, { status: 400 });
@@ -32,19 +33,48 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!readSession(req, 'admin')) return unauthorized();
-  const id = req.nextUrl.searchParams.get('id') || '';
+  if (!(await getAdminSession(req))) return unauthorized();
+  const id = (req.nextUrl.searchParams.get('id') || '').trim();
+  const force = req.nextUrl.searchParams.get('force') === 'true';
+  if (!id) {
+    return NextResponse.json({ ok: false, error: 'ID event tidak valid.' }, { status: 400 });
+  }
+
   const pool = await db();
   const [rows] = await pool.query<RowDataPacket[]>(
     "SELECT COUNT(*) AS n FROM registrations WHERE event_id=? AND status<>'cancelled'",
     [id]
   );
-  if (Number(rows[0].n) > 0) {
+  const activeCount = Number(rows[0]?.n || 0);
+  if (activeCount > 0 && !force) {
     return NextResponse.json(
-      { ok: false, error: `Event masih punya ${rows[0].n} pendaftar aktif. Ubah status event ke Closed/Completed saja.` },
+      {
+        ok: false,
+        hasActiveRegistrations: true,
+        activeCount,
+        error: `Event masih memiliki ${activeCount} pendaftar aktif.`,
+      },
       { status: 409 }
     );
   }
-  await pool.query('DELETE FROM events WHERE id=?', [id]);
-  return NextResponse.json({ ok: true });
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM registrations WHERE event_id=?', [id]);
+    await conn.query('DELETE FROM event_teams WHERE event_id=?', [id]);
+    await conn.query('DELETE FROM payments WHERE event_id=?', [id]);
+    const [res] = await conn.query<ResultSetHeader>('DELETE FROM events WHERE id=?', [id]);
+    await conn.commit();
+    if (res.affectedRows === 0) {
+      return NextResponse.json({ ok: false, error: 'Event tidak ditemukan di database.' }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, deletedId: id });
+  } catch (err) {
+    await conn.rollback();
+    console.error('[DELETE /api/admin/events]', err);
+    return NextResponse.json({ ok: false, error: 'Gagal menghapus event dari database.' }, { status: 500 });
+  } finally {
+    conn.release();
+  }
 }

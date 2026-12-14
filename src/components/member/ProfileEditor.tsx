@@ -25,7 +25,8 @@ export const AvatarPicker: React.FC<{ me: UserAccount; initials: string }> = ({ 
     setBusy(true);
     try {
       const form = new FormData();
-      form.append('file', new File([await resizeImage(file, 512)], 'avatar.jpg', { type: 'image/jpeg' }));
+      const blob = await resizeImage(file, 512);
+      form.append('file', new File([blob], blob.type === 'image/webp' ? 'avatar.webp' : 'avatar.jpg', { type: blob.type || 'image/webp' }));
       const res = await fetch('/api/members/avatar', { method: 'POST', body: form });
       const data = await res.json().catch(() => null);
       if (!data?.ok) throw new Error(data?.error || 'Gagal upload foto.');

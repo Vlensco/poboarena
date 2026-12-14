@@ -11,7 +11,6 @@ import {
   Settings,
   LogOut,
   ExternalLink,
-  RefreshCw,
 } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { FEATURES } from '@/lib/features';
@@ -19,7 +18,7 @@ import { AdminDashboard } from './AdminDashboard';
 import { EventWorkspace } from './EventWorkspace';
 import { MembersPanel } from './MembersPanel';
 import { LeaderboardPanel } from './LeaderboardPanel';
-import { PointsSettings } from './PointsSettings';
+import { AdminAccountSettings } from './AdminAccountSettings';
 import { CheckinScanner } from '../CheckinScanner';
 import { AdminRecap } from '../AdminRecap';
 
@@ -35,14 +34,14 @@ const NAV: { key: AdminSection; label: string; icon: React.ElementType }[] = [
   { key: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
-const VISIBLE_NAV = NAV.filter(item => FEATURES.pointsSystem || (item.key !== 'leaderboard' && item.key !== 'settings'));
+const VISIBLE_NAV = NAV.filter(item => FEATURES.pointsSystem || item.key !== 'leaderboard');
 const ADMIN_SECTION_KEY = 'pobo_admin_section_v1';
 const VALID_SECTIONS = new Set<AdminSection>(VISIBLE_NAV.map(n => n.key));
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-/** Organizer console, layout C: dark left nav on desktop, bottom bar on mobile. */
+/** Admin console: dark left nav on desktop, bottom bar on mobile. */
 export const AdminShell: React.FC = () => {
-  const { handleAdminLogout, navigateToPage, handleSelectEvent, isCustomReloading, triggerCustomReload } = usePoboApp();
+  const { handleAdminLogout, navigateToPage, handleSelectEvent, adminProfile } = usePoboApp();
   const [section, setSection] = useState<AdminSection>('dashboard');
 
   useIsomorphicLayoutEffect(() => {
@@ -93,7 +92,9 @@ export const AdminShell: React.FC = () => {
         <div className="text-white text-xl font-extrabold tracking-tight px-2 mb-1">
           POBO<span className="text-[#ed3237]">.</span>
         </div>
-        <div className="text-xs text-zinc-500 px-2 mb-6">Organizer Console</div>
+        <div className="text-xs text-zinc-500 px-2 mb-6">
+          Admin Console{adminProfile ? ` · ${adminProfile.role === 'superadmin' ? 'Superadmin' : adminProfile.username}` : ''}
+        </div>
         <nav className="flex-1 space-y-1" aria-label="Menu admin">
           {VISIBLE_NAV.map(({ key, label, icon: Icon }) => (
             <button
@@ -110,15 +111,6 @@ export const AdminShell: React.FC = () => {
           ))}
         </nav>
         <div className="space-y-1 border-t border-zinc-800 pt-3">
-          <button
-            type="button"
-            onClick={() => void triggerCustomReload()}
-            disabled={isCustomReloading}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm hover:bg-zinc-900 hover:text-zinc-200 disabled:opacity-70 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${isCustomReloading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
-            {isCustomReloading ? 'Menyegarkan...' : 'Segarkan data'}
-          </button>
           <button
             type="button"
             onClick={() => navigateToPage('home')}
@@ -139,22 +131,11 @@ export const AdminShell: React.FC = () => {
       {/* Mobile top bar */}
       <header className="lg:hidden sticky top-0 z-30 bg-zinc-950 text-white flex items-center justify-between px-4 h-14">
         <span className="text-lg font-extrabold">
-          POBO<span className="text-[#ed3237]">.</span> <span className="text-xs font-medium text-zinc-400">Organizer</span>
+          POBO<span className="text-[#ed3237]">.</span> <span className="text-xs font-medium text-zinc-400">Admin</span>
         </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => void triggerCustomReload()}
-            disabled={isCustomReloading}
-            aria-label="Segarkan data"
-            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-xs text-zinc-300 hover:bg-zinc-900 cursor-pointer disabled:opacity-70"
-          >
-            <RefreshCw className={`w-4 h-4 ${isCustomReloading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
-          </button>
-          <button type="button" onClick={handleAdminLogout} className="min-h-[36px] px-2 rounded-lg hover:bg-zinc-900 text-xs text-zinc-300 flex items-center gap-1.5 cursor-pointer">
-            <LogOut className="w-4 h-4" /> Keluar
-          </button>
-        </div>
+        <button type="button" onClick={handleAdminLogout} className="min-h-[36px] px-2 rounded-lg hover:bg-zinc-900 text-xs text-zinc-300 flex items-center gap-1.5 cursor-pointer">
+          <LogOut className="w-4 h-4" /> Keluar
+        </button>
       </header>
 
       <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8">
@@ -164,7 +145,7 @@ export const AdminShell: React.FC = () => {
         {FEATURES.pointsSystem && section === 'leaderboard' && <LeaderboardPanel />}
         {section === 'scan' && <CheckinScanner />}
         {section === 'recap' && <AdminRecap />}
-        {FEATURES.pointsSystem && section === 'settings' && <PointsSettings />}
+        {section === 'settings' && <AdminAccountSettings />}
       </main>
 
       {/* Mobile bottom bar */}
@@ -178,7 +159,7 @@ export const AdminShell: React.FC = () => {
             type="button"
             onClick={() => changeSection(key)}
             aria-current={section === key ? 'page' : undefined}
-            className={`flex-1 min-w-[64px] flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium cursor-pointer ${section === key ? 'text-[#ed3237]' : 'text-zinc-500'
+            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium cursor-pointer ${section === key ? 'text-[#ed3237]' : 'text-zinc-500'
               }`}
           >
             <Icon className="w-5 h-5" strokeWidth={1.75} />

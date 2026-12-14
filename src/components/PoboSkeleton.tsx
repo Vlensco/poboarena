@@ -26,7 +26,7 @@ export const HomePageSkeleton: React.FC<{ withHeader?: boolean }> = ({ withHeade
     {withHeader && <TopBarSkeleton />}
 
     {/* Obsidian Hero Stage */}
-    <section className="bg-[#0d0d0f] border-b border-[#262830] py-8 sm:py-10">
+    <section className="bg-[#0d0d0f] border-b border-[#262830] py-8 sm:py-10 flex-1">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 space-y-5">
         <div className="space-y-2.5">
           <div className="h-3 w-44 max-w-full pobo-skeleton-dark" />
@@ -46,42 +46,6 @@ export const HomePageSkeleton: React.FC<{ withHeader?: boolean }> = ({ withHeade
         </div>
       </div>
     </section>
-
-    {/* Category bar + 3-column event cards */}
-    <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        {[92, 136, 96, 128, 100].map((w, idx) => (
-          <div key={idx} className="h-9 pobo-skeleton" style={{ width: w }} />
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {[0, 1, 2].map(i => (
-          <div key={i} className="pobo-card overflow-hidden">
-            <div className="aspect-[16/9] w-full pobo-skeleton" />
-            <div className="p-5 space-y-3.5">
-              <div className="h-3 w-28 pobo-skeleton" />
-              <div className="h-6 w-4/5 pobo-skeleton" />
-              <div className="space-y-2">
-                <div className="h-3.5 w-3/5 pobo-skeleton" />
-                <div className="h-3.5 w-2/3 pobo-skeleton" />
-              </div>
-              <div className="space-y-1.5 pt-1">
-                <div className="flex justify-between">
-                  <div className="h-3 w-24 pobo-skeleton" />
-                  <div className="h-3 w-12 pobo-skeleton" />
-                </div>
-                <div className="h-2 w-full pobo-skeleton" />
-              </div>
-              <div className="pt-3 border-t border-[var(--pobo-border,#e2e2de)] flex items-center justify-between gap-3">
-                <div className="h-6 w-24 pobo-skeleton" />
-                <div className="h-10 w-28 pobo-skeleton" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
   </div>
 );
 

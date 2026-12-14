@@ -64,7 +64,8 @@ export const MandatoryAvatarGate: React.FC = () => {
       }
 
       const form = new FormData();
-      form.append('file', new File([await resizeImage(selectedFile, 512)], 'avatar.jpg', { type: 'image/jpeg' }));
+      const blob = await resizeImage(selectedFile, 512);
+      form.append('file', new File([blob], blob.type === 'image/webp' ? 'avatar.webp' : 'avatar.jpg', { type: blob.type || 'image/webp' }));
       const res = await fetch('/api/members/avatar', { method: 'POST', body: form });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok || !data.member) {

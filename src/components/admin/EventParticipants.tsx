@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { isSeminarEvent, POSITION_LABEL, POSITIONS } from '@/lib/capacity';
 import type { Position } from '@/types';
+import { AdminDetailModal, type AdminModalTarget } from './AdminDetailModal';
 import { Avatar, Button, Card, EmptyState, Pill, inputCls, money, tdCls, thCls } from './ui';
 
 export const EventParticipants: React.FC = () => {
@@ -16,9 +17,11 @@ export const EventParticipants: React.FC = () => {
   const seminar = isSeminarEvent(evt);
   const [pos, setPos] = useState<'all' | Position>('all');
   const [q, setQ] = useState('');
+  const [detailTarget, setDetailTarget] = useState<AdminModalTarget | null>(null);
 
   const regs = (adminRecap?.registrations || []).filter(r => r.eventId === evt.id && r.status !== 'cancelled');
   const pending = (adminRecap?.payments || []).filter(p => p.eventId === evt.id && p.status === 'PENDING');
+  const failed = (adminRecap?.payments || []).filter(p => p.eventId === evt.id && p.status === 'FAILED');
   const needle = q.trim().toLowerCase();
   const rows = regs.filter(
     r => (seminar || pos === 'all' || r.position === pos) && (!needle || [r.name, r.email, r.wa, r.ticketCode, r.teamName].some(v => v?.toLowerCase().includes(needle)))
@@ -81,7 +84,7 @@ export const EventParticipants: React.FC = () => {
           <table className="w-full">
             <thead className="bg-zinc-50 border-b border-zinc-200">
               <tr>
-                <th className={thCls}>Peserta</th>
+                <th className={thCls}>Peserta (Klik untuk profil)</th>
                 <th className={thCls}>{seminar ? 'Tipe' : 'Posisi / Tim'}</th>
                 <th className={thCls}>Status</th>
                 <th className={thCls}>Bayar</th>
@@ -92,12 +95,18 @@ export const EventParticipants: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-zinc-100">
               {rows.map(r => (
-                <tr key={r.id} className="hover:bg-zinc-50">
+                <tr
+                  key={r.id}
+                  onClick={() => setDetailTarget({ kind: 'member', email: r.email, name: r.name })}
+                  className="hover:bg-zinc-50 cursor-pointer transition"
+                >
                   <td className={tdCls}>
                     <div className="flex items-center gap-3">
-                      <Avatar name={r.name} src={r.avatarUrl} />
+                      <div onClick={e => e.stopPropagation()}>
+                        <Avatar name={r.name} src={r.avatarUrl} />
+                      </div>
                       <div>
-                        <div className="font-medium text-zinc-900">
+                        <div className="font-medium text-zinc-900 hover:text-[#ed3237] transition-colors">
                           {r.name} {r.shirtSize && <span className="ml-1 text-[11px] font-semibold text-zinc-500">({r.shirtSize})</span>}
                         </div>
                         <div className="text-xs text-zinc-500">{r.email} · {r.wa}</div>
@@ -110,12 +119,28 @@ export const EventParticipants: React.FC = () => {
                   </td>
                   <td className={tdCls}>{r.status === 'waiting' ? <Pill tone="amber">Waiting</Pill> : <Pill tone="green">Terkonfirmasi</Pill>}</td>
                   <td className={tdCls}>
-                    {r.amount != null ? money(r.amount, r.currency || 'IDR') : '—'}
-                    <div className="text-xs text-zinc-400">{r.method || ''}</div>
+                    {r.orderId ? (
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setDetailTarget({ kind: 'payment', orderId: r.orderId! });
+                        }}
+                        className="text-left hover:underline cursor-pointer"
+                      >
+                        <div className="font-semibold text-zinc-900">{r.amount != null ? money(r.amount, r.currency || 'IDR') : '—'}</div>
+                        <div className="text-xs text-[#ed3237]">{r.method || 'Lihat transaksi →'}</div>
+                      </button>
+                    ) : (
+                      <>
+                        {r.amount != null ? money(r.amount, r.currency || 'IDR') : '—'}
+                        <div className="text-xs text-zinc-400">{r.method || ''}</div>
+                      </>
+                    )}
                   </td>
                   <td className={`${tdCls} font-mono text-xs`}>{r.ticketCode}</td>
                   <td className={tdCls}>{r.checkedInAt ? <Pill tone="green">Hadir {r.checkedInAt.slice(11, 16)}</Pill> : <span className="text-zinc-400">—</span>}</td>
-                  <td className={`${tdCls} text-right`}>
+                  <td className={`${tdCls} text-right`} onClick={e => e.stopPropagation()}>
                     <div className="flex justify-end gap-1">
                       {r.status === 'waiting' && <Button variant="secondary" onClick={() => promote(r)}>Masukkan</Button>}
                       <Button variant="ghost" onClick={() => cancel(r)} aria-label={`Batalkan ${r.name}`}>Batalkan</Button>
@@ -130,17 +155,63 @@ export const EventParticipants: React.FC = () => {
 
       {pending.length > 0 && (
         <Card className="p-4">
-          <h3 className="font-semibold text-zinc-900 mb-2">Menunggu pembayaran ({pending.length})</h3>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <h3 className="font-semibold text-zinc-900">Menunggu pembayaran / Idle ({pending.length})</h3>
+            <span className="text-[11px] text-zinc-400">Klik baris untuk cek detail & aksi</span>
+          </div>
           <ul className="divide-y divide-zinc-100 text-sm">
             {pending.map(p => (
-              <li key={p.orderId} className="flex justify-between gap-3 py-2">
-                <span>{p.name} <span className="text-zinc-400">· {p.email}</span></span>
-                <span className="font-mono text-xs text-zinc-500">{p.orderId}</span>
+              <li key={p.orderId}>
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget({ kind: 'payment', orderId: p.orderId })}
+                  className="w-full text-left flex flex-wrap justify-between items-center gap-3 py-2.5 px-2 -mx-2 rounded-lg hover:bg-zinc-50 cursor-pointer transition"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-zinc-900">{p.name}</span>
+                    <span className="text-zinc-500 text-xs block sm:inline sm:ml-1.5 break-all">{p.email}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-xs text-zinc-600">{p.orderId}</span>
+                    <Pill tone="amber">{money(p.amount, p.currency)}</Pill>
+                  </div>
+                </button>
               </li>
             ))}
           </ul>
         </Card>
       )}
+
+      {failed.length > 0 && (
+        <Card className="p-4">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <h3 className="font-semibold text-zinc-900">Pembayaran gagal / batal ({failed.length})</h3>
+            <span className="text-[11px] text-zinc-400">Klik baris untuk detail</span>
+          </div>
+          <ul className="divide-y divide-zinc-100 text-sm">
+            {failed.map(p => (
+              <li key={p.orderId}>
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget({ kind: 'payment', orderId: p.orderId })}
+                  className="w-full text-left flex flex-wrap justify-between items-center gap-3 py-2.5 px-2 -mx-2 rounded-lg hover:bg-zinc-50 cursor-pointer transition"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-zinc-900">{p.name}</span>
+                    <span className="text-zinc-500 text-xs block sm:inline sm:ml-1.5 break-all">{p.email}</span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-xs text-zinc-500">{p.orderId}</span>
+                    <Pill tone="red">{p.midtransStatus || 'Gagal'}</Pill>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <AdminDetailModal target={detailTarget} onChangeTarget={setDetailTarget} />
     </div>
   );
 };

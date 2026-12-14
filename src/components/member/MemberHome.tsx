@@ -89,7 +89,7 @@ function teamOf(evt: MatchdayEvent | undefined, ticket: TicketInfo) {
 
 /** Member home, layout F: player card, tickets, events, ranking, and checked-in photo gallery. */
 export const MemberHome: React.FC = () => {
-  const { currentUserAccount: me, memberTickets, pendingOrders, memberStats, state, triggerEventJoin, refreshMember, showToast } = usePoboApp();
+  const { currentUserAccount: me, memberTickets, pendingOrders, memberStats, state, triggerEventJoin, refreshMember, refreshEvents, applyMemberState, showToast } = usePoboApp();
   const { rows: board } = useLeaderboard(FEATURES.pointsSystem);
   const [tab, setTab] = useState<Tab>('profile');
   const [selectedPhotoEventId, setSelectedPhotoEventId] = useState<'all' | string>('all');
@@ -99,6 +99,8 @@ export const MemberHome: React.FC = () => {
   const [aiMatches, setAiMatches] = useState<MatchedPhoto[] | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [photoLightboxIndex, setPhotoLightboxIndex] = useState<number | null>(null);
+  const [checkingPay, setCheckingPay] = useState(false);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
 
   useIsomorphicLayoutEffect(() => {
     try {
@@ -440,14 +442,86 @@ export const MemberHome: React.FC = () => {
           <ProfileEditor key={me.id} me={me} />
 
           {pendingOrders.length > 0 && (
-            <div className="text-sm bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-              <span>Pembayaran menunggu: <b>{pendingOrders.join(', ')}</b>. Tiket muncul otomatis setelah lunas.</span>
+            <div className="text-sm bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-4 space-y-3">
+              <div className="space-y-1">
+                <p className="font-semibold">Pembayaran menunggu konfirmasi ({pendingOrders.length})</p>
+                <p className="text-xs text-amber-800">
+                  Tiket otomatis aktif setelah pembayaran lunas di Midtrans. Tekan tombol di bawah untuk mengecek status terbaru atau batalkan order yang tidak dilanjutkan.
+                </p>
+              </div>
+              <ul className="space-y-1.5">
+                {pendingOrders.map(orderId => (
+                  <li key={orderId} className="flex flex-wrap items-center justify-between gap-2 bg-white/80 border border-amber-200/80 rounded-lg px-3 py-2 text-xs">
+                    <span className="font-mono font-bold text-amber-950 break-all">{orderId}</span>
+                    <button
+                      type="button"
+                      disabled={cancellingOrderId === orderId || checkingPay}
+                      onClick={async () => {
+                        setCancellingOrderId(orderId);
+                        try {
+                          const res = await fetch('/api/payments/confirm', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ action: 'cancel', orderId }),
+                          });
+                          const data = await res.json().catch(() => null);
+                          if (!res.ok || !data?.ok) {
+                            showToast('error', data?.error || 'Gagal membatalkan order.', 'Pembayaran');
+                            return;
+                          }
+                          if (data.member) applyMemberState(data.member);
+                          showToast('info', `Order ${orderId} dibatalkan.`, 'Order Dibatalkan');
+                        } catch {
+                          showToast('error', 'Gagal menghubungi server.', 'Pembayaran');
+                        } finally {
+                          setCancellingOrderId(null);
+                        }
+                      }}
+                      className="text-[11px] font-semibold text-amber-900 hover:text-red-700 underline disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {cancellingOrderId === orderId ? 'Membatalkan…' : 'Batalkan'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
               <button
                 type="button"
-                onClick={() => void refreshMember()}
-                className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 bg-amber-900 text-white rounded-lg cursor-pointer"
+                disabled={checkingPay}
+                onClick={async () => {
+                  setCheckingPay(true);
+                  try {
+                    const res = await fetch('/api/payments/confirm', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ orderIds: pendingOrders }),
+                    });
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok || !data?.ok) {
+                      showToast('error', data?.error || 'Gagal memeriksa status ke Midtrans.', 'Cek Pembayaran');
+                      return;
+                    }
+                    if (data.member) applyMemberState(data.member);
+                    await refreshEvents(true);
+                    const results = (data.results || []) as { orderId: string; status: string }[];
+                    const paidCount = results.filter(r => r.status === 'PAID').length;
+                    const failedCount = results.filter(r => r.status === 'FAILED').length;
+                    if (paidCount > 0) {
+                      showToast('success', `${paidCount} pembayaran berhasil terkonfirmasi lunas! Tiket QR kamu sudah aktif.`, 'Pembayaran Lunas');
+                    } else if (failedCount > 0) {
+                      showToast('info', `${failedCount} order kadaluarsa/gagal telah dibersihkan.`, 'Status Diperbarui');
+                    } else {
+                      showToast('info', 'Pembayaran masih berstatus menunggu di Midtrans. Jika tidak jadi bayar, kamu bisa klik "Batalkan".', 'Masih Menunggu');
+                    }
+                  } catch {
+                    showToast('error', 'Koneksi gagal saat memeriksa status pembayaran.', 'Cek Pembayaran');
+                  } finally {
+                    setCheckingPay(false);
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 bg-amber-900 hover:bg-amber-950 disabled:opacity-60 text-white text-xs font-bold rounded-lg cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Cek Status Bayar
+                <RefreshCw className={`w-3.5 h-3.5 ${checkingPay ? 'animate-spin' : ''}`} />
+                {checkingPay ? 'Memeriksa Midtrans…' : 'Cek Status Bayar'}
               </button>
             </div>
           )}

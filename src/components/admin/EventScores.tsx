@@ -18,21 +18,58 @@ const MatchRow: React.FC<{ m: Match; nameA: string; nameB: string; onSave: (a: n
   const dirty = a !== (m.scoreA === null ? '' : String(m.scoreA)) || b !== (m.scoreB === null ? '' : String(m.scoreB)) || status !== m.status;
   const num = (v: string) => (v === '' ? null : Math.max(0, Number(v) || 0));
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
-      <span className="font-mono text-xs text-zinc-500 w-24">{m.time}</span>
-      <span className="flex-1 min-w-[160px] text-sm font-medium text-right">{nameA}</span>
-      <input aria-label={`Skor ${nameA}`} inputMode="numeric" value={a} onChange={e => setA(e.target.value.replace(/\D/g, ''))} className={`${inputCls} !w-14 text-center font-bold`} />
-      <span className="text-zinc-400">–</span>
-      <input aria-label={`Skor ${nameB}`} inputMode="numeric" value={b} onChange={e => setB(e.target.value.replace(/\D/g, ''))} className={`${inputCls} !w-14 text-center font-bold`} />
-      <span className="flex-1 min-w-[160px] text-sm font-medium">{nameB}</span>
-      <select aria-label="Status pertandingan" value={status} onChange={e => setStatus(e.target.value as Match['status'])} className={`${inputCls} !w-auto`}>
-        <option value="upcoming">Belum main</option>
-        <option value="live">Live</option>
-        <option value="finished">Selesai</option>
-      </select>
-      <Button variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={() => onSave(num(a), num(b), status)}>
-        Simpan
-      </Button>
+    <li className="py-3.5 flex flex-col gap-2.5 lg:grid lg:grid-cols-[100px_1fr_auto_1fr_140px_92px] lg:items-center lg:gap-3">
+      <div className="flex items-center justify-between lg:block">
+        <span className="font-mono text-xs text-zinc-500 whitespace-nowrap">{m.time}</span>
+        <span className="lg:hidden text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">
+          {status === 'finished' ? 'Selesai' : status === 'live' ? 'Live' : 'Belum main'}
+        </span>
+      </div>
+
+      {/* Mobile structured scoreboard card; unwrapped to direct grid children on lg+ */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 bg-zinc-50 border border-zinc-200/80 rounded-xl px-3 py-2.5 lg:contents">
+        <span className="text-xs sm:text-sm font-semibold text-zinc-900 text-right leading-tight break-words">
+          {nameA}
+        </span>
+        <div className="flex items-center justify-center gap-1.5 shrink-0">
+          <input
+            aria-label={`Skor ${nameA}`}
+            inputMode="numeric"
+            value={a}
+            onChange={e => setA(e.target.value.replace(/\D/g, ''))}
+            placeholder="0"
+            className={`${inputCls} !w-12 sm:!w-14 !px-1 text-center font-bold`}
+          />
+          <span className="text-zinc-400 font-bold">–</span>
+          <input
+            aria-label={`Skor ${nameB}`}
+            inputMode="numeric"
+            value={b}
+            onChange={e => setB(e.target.value.replace(/\D/g, ''))}
+            placeholder="0"
+            className={`${inputCls} !w-12 sm:!w-14 !px-1 text-center font-bold`}
+          />
+        </div>
+        <span className="text-xs sm:text-sm font-semibold text-zinc-900 text-left leading-tight break-words">
+          {nameB}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-[1fr_auto] gap-2 lg:contents">
+        <select
+          aria-label="Status pertandingan"
+          value={status}
+          onChange={e => setStatus(e.target.value as Match['status'])}
+          className={`${inputCls} w-full`}
+        >
+          <option value="upcoming">Belum main</option>
+          <option value="live">Live</option>
+          <option value="finished">Selesai</option>
+        </select>
+        <Button variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} onClick={() => onSave(num(a), num(b), status)}>
+          Simpan
+        </Button>
+      </div>
     </li>
   );
 };

@@ -2,19 +2,19 @@ import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
-import { readSession, unauthorized } from '@/lib/session';
+import { getAdminSession } from '@/lib/adminAuth';
+import { unauthorized } from '@/lib/session';
+import { convertBufferToWebp } from '@/lib/serverWebp';
 import { resolveUpload, SAFE_SEGMENT, UPLOAD_ROOT } from '@/lib/uploads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_BYTES = 8 * 1024 * 1024;
-const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const MAX_BYTES = 10 * 1024 * 1024;
 
-/** Upload event photos (multipart: eventId + files). Returns their public URLs. */
-// shortcut: photos live on this machine's disk; move to cloud storage (Cloudinary/S3) when hosting.
+/** Upload event photos (multipart: eventId + files). All images are auto-converted to WebP. */
 export async function POST(req: NextRequest) {
-  if (!readSession(req, 'admin')) return unauthorized();
+  if (!(await getAdminSession(req))) return unauthorized();
   const form = await req.formData();
   const eventId = String(form.get('eventId') || '');
   if (!SAFE_SEGMENT.test(eventId) || eventId.includes('.')) {
@@ -25,19 +25,27 @@ export async function POST(req: NextRequest) {
   const urls: string[] = [];
   for (const f of form.getAll('files')) {
     if (!(f instanceof File)) continue;
-    const ext = EXT[f.type];
-    if (!ext || f.size > MAX_BYTES) {
-      return NextResponse.json({ ok: false, error: `File ${f.name} harus JPG/PNG/WebP ≤ 8 MB` }, { status: 400 });
+    if (!f.type.startsWith('image/') || f.size > MAX_BYTES) {
+      return NextResponse.json({ ok: false, error: `File ${f.name} harus gambar ≤ 10 MB` }, { status: 400 });
     }
-    const name = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
-    await fs.writeFile(path.join(dir, name), Buffer.from(await f.arrayBuffer()));
+    let webpBuffer: Buffer;
+    try {
+      webpBuffer = await convertBufferToWebp(Buffer.from(await f.arrayBuffer()), {
+        maxWidth: 1600,
+        quality: 84,
+      });
+    } catch {
+      return NextResponse.json({ ok: false, error: `Gagal mengonversi ${f.name} ke WebP` }, { status: 400 });
+    }
+    const name = `${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}.webp`;
+    await fs.writeFile(path.join(dir, name), webpBuffer);
     urls.push(`/api/photos/${eventId}/${name}`);
   }
   return NextResponse.json({ ok: true, urls });
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!readSession(req, 'admin')) return unauthorized();
+  if (!(await getAdminSession(req))) return unauthorized();
   const url = req.nextUrl.searchParams.get('url') || '';
   const file = url.startsWith('/api/photos/') ? resolveUpload(url.slice('/api/photos/'.length).split('/')) : null;
   if (file) await fs.unlink(file).catch(() => undefined);

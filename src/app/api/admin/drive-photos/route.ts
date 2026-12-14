@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractDriveFileId, extractDriveFolderId, fetchPublicDriveFolderImages } from '@/lib/googleDrive';
-import { readSession, unauthorized } from '@/lib/session';
+import { getAdminSession } from '@/lib/adminAuth';
+import { unauthorized } from '@/lib/session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Admin endpoint: extracts embeddable image URLs from a Google Drive folder or file link. */
 export async function POST(req: NextRequest) {
-  if (!readSession(req, 'admin')) return unauthorized();
+  if (!(await getAdminSession(req))) return unauthorized();
   const body = (await req.json().catch(() => ({}))) as { driveUrl?: string };
   const raw = String(body.driveUrl || '').trim();
   if (!raw) {

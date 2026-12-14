@@ -17,6 +17,7 @@ export default function CountryArchiveRoutePage() {
 
   const {
     state,
+    isSessionReady,
     isEventsLoaded,
     lang,
     searchQuery,
@@ -30,6 +31,49 @@ export default function CountryArchiveRoutePage() {
 
   const copy = getCopy(lang);
   const [filter, setFilter] = useState<'completed' | 'all'>('completed');
+  const canViewArchive = Boolean(currentUserAccount || isAdminLoggedIn);
+
+  if (isSessionReady && !canViewArchive) {
+    return (
+      <div className="min-h-screen bg-[var(--pobo-bg)] text-[var(--pobo-ink)] flex flex-col">
+        <SiteHeader
+          activePage="archive"
+          isAdmin={isAdminLoggedIn}
+          currentUser={currentUserAccount}
+          onNavigatePage={navigateToPage}
+          onOpenLogin={() => openAuthModal({ mode: 'login' })}
+          onOpenSignup={() => openAuthModal({ mode: 'signup' })}
+          onLogoutUser={handleUserLogout}
+        />
+        <main className="flex-1 flex items-center justify-center px-4 py-16">
+          <div className="max-w-md w-full pobo-card p-8 text-center space-y-4">
+            <h1 className="pobo-display text-2xl font-bold uppercase text-[var(--pobo-ink)]">
+              Arsip Khusus Member
+            </h1>
+            <p className="text-xs sm:text-sm text-[var(--pobo-ink-muted)]">
+              Masuk atau daftar sebagai member terlebih dahulu untuk melihat riwayat event, hasil pertandingan, dan dokumentasi arsip POBO Arena.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => openAuthModal({ mode: 'login' })}
+                className="min-h-[42px] px-5 bg-[#d12328] hover:bg-[#b51c20] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              >
+                Masuk / Daftar
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateToPage('home')}
+                className="min-h-[42px] px-5 border border-[var(--pobo-border)] text-xs font-bold uppercase tracking-wider text-[var(--pobo-ink)] cursor-pointer"
+              >
+                Beranda
+              </button>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const countryEvents = state.eventsList.filter(e => (e.country || 'id') === routeCountry);

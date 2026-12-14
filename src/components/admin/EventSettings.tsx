@@ -1,25 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { COUNTRY_CONFIGS, SUPPORTED_COUNTRIES } from '@/lib/i18n';
 import { getEventFormat, POSITION_LABEL, POSITIONS } from '@/lib/capacity';
 import { formatDisplayEventDate, parseTimeRange, toIsoDateInput } from '@/lib/eventDate';
 import { getAutoEventBannerUrl } from '@/data/initialData';
 import type { CountryCode, EventCategory, EventFormat, MatchdayEvent, Position } from '@/types';
+import { resizeImage } from './EventPhotos';
 import { Button, Card, Field, SectionHeader, inputCls, money } from './ui';
 
 const DEFAULT_QUOTA: Record<Position, number> = { GK: 4, BACK: 12, MIDFIELD: 12, FORWARD: 12 };
 
 function defaultFormatForCategory(cat: EventCategory): EventFormat {
-  if (cat === 'tournament') return 'team_tournament';
   if (cat === 'workshop' || cat === 'community' || cat === 'coaching') return 'seminar';
   return 'fun_match';
 }
 
 export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = ({ isNew = false, onDone }) => {
   const { state, handleUpdateEvent, handlePostNewEvent, handleDeleteEvent, requestConfirm, showToast } = usePoboApp();
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   const base: MatchdayEvent = isNew
     ? {
         id: `evt-${Date.now().toString(36)}`, title: '', country: 'id', currency: 'IDR', category: 'football',
@@ -45,8 +49,6 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
     imageUrl: base.imageUrl,
     maxParticipants: String(base.maxParticipants || (base.maxOutfield || 0) + (base.maxGk || 0)),
     maxTeams: String(base.maxTeams ?? 4),
-    maxPlayersPerTeam: String(base.maxPlayersPerTeam ?? 7),
-    maxGkPerTeam: String(base.maxGkPerTeam ?? 1),
   });
   const [quota, setQuota] = useState<Record<Position, string>>(() => {
     const q = base.roleQuota || { ...DEFAULT_QUOTA, GK: base.maxGk ?? 4 };
@@ -65,14 +67,40 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
     }));
   };
 
-  const format = f.eventFormat;
+  const handleUploadBanner = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingBanner(true);
+    try {
+      const blob = await resizeImage(file, 1600);
+      const ext = blob.type === 'image/webp' ? '.webp' : '.jpg';
+      const form = new FormData();
+      form.append('file', new File([blob], `banner${ext}`, { type: blob.type || 'image/webp' }));
+      form.append('eventId', base.id);
+      if (f.imageUrl) form.append('previousUrl', f.imageUrl);
+
+      const res = await fetch('/api/admin/banner', { method: 'POST', body: form });
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; url?: string; error?: string } | null;
+      if (!res.ok || !data?.ok || !data.url) {
+        throw new Error(data?.error || 'Gagal mengunggah gambar banner.');
+      }
+      setF(prev => ({ ...prev, imageUrl: data.url! }));
+      showToast('success', 'Gambar banner berhasil diunggah & dikonversi otomatis ke WebP.', 'Banner WebP');
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Gagal mengunggah banner.', 'Upload Banner');
+    } finally {
+      setUploadingBanner(false);
+      if (bannerInputRef.current) bannerInputRef.current.value = '';
+    }
+  };
+
+  const format: EventFormat = f.eventFormat === 'seminar' ? 'seminar' : 'fun_match';
   const teamsNum = Math.min(8, Math.max(2, Number(f.maxTeams) || 4));
-  const outfieldPerTeamNum = Math.max(1, Number(f.maxPlayersPerTeam) || 7);
-  const gkPerTeamNum = Math.max(0, Number(f.maxGkPerTeam) || 0);
   const quotaTotal = POSITIONS.reduce((s, p) => s + (Number(quota[p]) || 0), 0);
 
   const formattedDate = formatDisplayEventDate(f.dateIso, f.country);
   const formattedTime = `${f.timeStart || '19:00'} - ${f.timeEnd || '21:00'} ${COUNTRY_CONFIGS[f.country].timezone}`;
+  const previewBanner =
+    f.imageUrl.trim() || getAutoEventBannerUrl({ category: f.category, title: f.title, time: formattedTime, venue: f.venue });
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,25 +119,15 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
             maxGk: 0,
             maxParticipants: totalSeminar,
           }
-        : format === 'team_tournament'
-          ? {
-              roleQuota: undefined,
-              maxTeams: teamsNum,
-              maxPlayersPerTeam: outfieldPerTeamNum,
-              maxGkPerTeam: gkPerTeamNum,
-              maxOutfield: teamsNum * outfieldPerTeamNum,
-              maxGk: teamsNum * gkPerTeamNum,
-              maxParticipants: undefined,
-            }
-          : {
-              roleQuota,
-              maxTeams: teamsNum,
-              maxPlayersPerTeam: Math.max(1, Math.ceil((roleQuota.BACK + roleQuota.MIDFIELD + roleQuota.FORWARD) / teamsNum)),
-              maxGkPerTeam: roleQuota.GK >= teamsNum ? 1 : 0,
-              maxGk: roleQuota.GK,
-              maxOutfield: roleQuota.BACK + roleQuota.MIDFIELD + roleQuota.FORWARD,
-              maxParticipants: undefined,
-            };
+        : {
+            roleQuota,
+            maxTeams: teamsNum,
+            maxPlayersPerTeam: Math.max(1, Math.ceil((roleQuota.BACK + roleQuota.MIDFIELD + roleQuota.FORWARD) / teamsNum)),
+            maxGkPerTeam: roleQuota.GK >= teamsNum ? 1 : 0,
+            maxGk: roleQuota.GK,
+            maxOutfield: roleQuota.BACK + roleQuota.MIDFIELD + roleQuota.FORWARD,
+            maxParticipants: undefined,
+          };
 
     const next: MatchdayEvent = {
       ...base,
@@ -133,13 +151,39 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
     onDone();
   };
 
+  const executeDelete = async (force: boolean) => {
+    setDeleting(true);
+    try {
+      const res = await handleDeleteEvent(base.id, force);
+      if (res.ok) {
+        onDone();
+        return;
+      }
+      if (res.hasActiveRegistrations && !force) {
+        requestConfirm({
+          title: 'Event masih punya pendaftar aktif',
+          message: `"${base.title}" masih memiliki ${res.activeCount || 1} pendaftar aktif. Hapus permanen event beserta seluruh data pendaftaran dan pembayarannya?`,
+          confirmLabel: 'Hapus Permanen Semua',
+          isDestructive: true,
+          onConfirm: () => {
+            void executeDelete(true);
+          },
+        });
+      }
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const remove = () =>
     requestConfirm({
       title: 'Hapus event?',
-      message: `"${base.title}" dihapus permanen. Event yang sudah punya pendaftar tidak bisa dihapus — ubah status ke Selesai/Ditutup.`,
+      message: `"${base.title}" akan dihapus permanen dari database.`,
       confirmLabel: 'Hapus',
       isDestructive: true,
-      onConfirm: () => handleDeleteEvent(base.id),
+      onConfirm: () => {
+        void executeDelete(false);
+      },
     });
 
   return (
@@ -153,7 +197,7 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
           <Field label="Kategori">
             <select value={f.category} onChange={handleCategoryChange} className={inputCls}>
               <option value="football">Football matchday</option>
-              <option value="tournament">Turnamen</option>
+              <option value="tournament">Turnamen (Acak Tim)</option>
               <option value="coaching">Coaching clinic</option>
               <option value="workshop">Workshop / Seminar</option>
               <option value="community">Komunitas</option>
@@ -161,13 +205,12 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
           </Field>
           <Field label="Format pendaftaran">
             <select
-              value={f.eventFormat}
+              value={format}
               onChange={e => setF(prev => ({ ...prev, eventFormat: e.target.value as EventFormat }))}
               className={inputCls}
             >
-              <option value="fun_match">Fun Match (Acak Tim)</option>
-              <option value="seminar">Seminar / Coaching (QR Absensi)</option>
-              <option value="team_tournament">Turnamen (Daftar Per Tim + Invite)</option>
+              <option value="fun_match">Matchday / Turnamen (Acak Tim)</option>
+              <option value="seminar">Seminar / Workshop / Coaching (QR Absensi)</option>
             </select>
           </Field>
           <Field label="Negara">
@@ -195,54 +238,74 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
             <input type="time" value={f.timeEnd} onChange={set('timeEnd')} className={inputCls} required />
           </Field>
           <Field
-            label={
-              format === 'team_tournament'
-                ? `Harga per tim (${COUNTRY_CONFIGS[f.country].currency})`
-                : `Harga per peserta (${COUNTRY_CONFIGS[f.country].currency})`
-            }
-            hint={`Tampil: ${money(Math.max(0, Number(f.price) || 0), COUNTRY_CONFIGS[f.country].currency)} ${format === 'team_tournament' ? '/ tim' : '/ peserta'}`}
+            label={`Harga per peserta (${COUNTRY_CONFIGS[f.country].currency})`}
+            hint={`Tampil: ${money(Math.max(0, Number(f.price) || 0), COUNTRY_CONFIGS[f.country].currency)} / peserta`}
           >
             <input type="number" min={0} value={f.price} onChange={set('price')} className={inputCls} />
           </Field>
         </div>
         <Field label="Lokasi"><input value={f.venue} onChange={set('venue')} className={inputCls} placeholder="POBO Mini Soccer Arena, Batam" required /></Field>
         <Field label="Deskripsi"><textarea value={f.description} onChange={set('description')} rows={3} className={`${inputCls} py-2`} /></Field>
-        <Field label="URL gambar banner" hint="Kosongkan untuk banner otomatis.">
-          <input value={f.imageUrl} onChange={set('imageUrl')} className={inputCls} placeholder="https://…" />
-        </Field>
+
+        {/* Banner Upload with automatic WebP conversion */}
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-sm font-medium text-zinc-700 block">Gambar Banner Event</span>
+              <span className="text-xs text-zinc-500">Upload JPG/PNG/WebP (maks 10 MB) — otomatis dikonversi ke format WebP ringan.</span>
+            </div>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700">Auto WebP</span>
+          </div>
+
+          <div className="rounded-xl border border-zinc-200 overflow-hidden bg-zinc-100">
+            <div className="relative aspect-[16/7] sm:aspect-[16/6] w-full bg-zinc-900">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewBanner} alt="Preview banner event" className="w-full h-full object-cover" />
+              <span className="absolute bottom-2 left-2 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-black/75 text-white">
+                {f.imageUrl.trim() ? 'Banner Custom (WebP)' : 'Banner Otomatis'}
+              </span>
+            </div>
+            <div className="p-3 bg-white flex flex-wrap items-center gap-2">
+              <input
+                ref={bannerInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                id="event-banner-upload"
+                onChange={e => void handleUploadBanner(e.target.files?.[0])}
+              />
+              <Button
+                variant="secondary"
+                disabled={uploadingBanner}
+                onClick={() => bannerInputRef.current?.click()}
+              >
+                <ImagePlus className="w-4 h-4" />
+                {uploadingBanner ? 'Mengonversi ke WebP…' : f.imageUrl.trim() ? 'Ganti Gambar Banner' : 'Upload Gambar Banner'}
+              </Button>
+              {f.imageUrl.trim() && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setF(prev => ({ ...prev, imageUrl: '' }))}
+                >
+                  <RotateCcw className="w-4 h-4" /> Gunakan Banner Otomatis
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
       </Card>
 
       <Card className="p-5 space-y-4">
         <SectionHeader
-          title={
-            format === 'team_tournament'
-              ? 'Pengaturan tim & slot turnamen'
-              : format === 'fun_match'
-                ? 'Kuota tim & slot per posisi'
-                : 'Kuota peserta (Seminar / Workshop)'
-          }
+          title={format === 'fun_match' ? 'Kuota tim & slot per posisi (Acak Tim)' : 'Kuota peserta (Seminar / Workshop)'}
           subtitle={
-            format === 'team_tournament'
-              ? `Maks ${teamsNum} tim (${teamsNum * (outfieldPerTeamNum + gkPerTeamNum)} total pemain). Captain membayar biaya tim dan mengundang anggota dengan link invite.`
-              : format === 'fun_match'
-                ? `Total ${quotaTotal} slot untuk ${teamsNum} tim. Posisi yang penuh otomatis masuk waiting list.`
-                : 'Peserta mendaftar tanpa posisi dan tanpa acak tim. Check-in di venue tetap memakai QR Code.'
+            format === 'fun_match'
+              ? `Total ${quotaTotal} slot untuk ${teamsNum} tim (berlaku untuk Fun Match maupun Turnamen). Posisi yang penuh otomatis masuk waiting list.`
+              : 'Peserta mendaftar tanpa posisi dan tanpa acak tim. Check-in di venue tetap memakai QR Code.'
           }
         />
 
-        {format === 'team_tournament' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Field label="Jumlah tim (2–8)">
-              <input type="number" min={2} max={8} value={f.maxTeams} onChange={set('maxTeams')} className={inputCls} />
-            </Field>
-            <Field label="Outfield / tim">
-              <input type="number" min={1} max={20} value={f.maxPlayersPerTeam} onChange={set('maxPlayersPerTeam')} className={inputCls} />
-            </Field>
-            <Field label="GK / tim">
-              <input type="number" min={0} max={3} value={f.maxGkPerTeam} onChange={set('maxGkPerTeam')} className={inputCls} />
-            </Field>
-          </div>
-        ) : format === 'fun_match' ? (
+        {format === 'fun_match' ? (
           <div className="space-y-4">
             <Field label="Jumlah tim (acak tim)" hint={`Biasanya GK = jumlah tim (${teamsNum} GK jika ${teamsNum} tim).`}>
               <input
@@ -276,7 +339,9 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
 
       <div className="flex flex-wrap justify-between gap-2">
         {!isNew ? (
-          <Button variant="danger" onClick={remove}><Trash2 className="w-4 h-4" /> Hapus event</Button>
+          <Button variant="danger" disabled={deleting} onClick={remove}>
+            <Trash2 className="w-4 h-4" /> {deleting ? 'Menghapus…' : 'Hapus event'}
+          </Button>
         ) : <span />}
         <div className="flex gap-2">
           <Button onClick={onDone}>Batal</Button>

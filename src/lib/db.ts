@@ -1,5 +1,6 @@
 import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise';
 import type { MatchdayEvent } from '@/types';
+import { hashPassword } from './session';
 
 const g = globalThis as typeof globalThis & { __poboPool?: Pool; __poboSchema?: Promise<void> };
 
@@ -136,6 +137,17 @@ const SCHEMA = [
     INDEX idx_et_event (event_id),
     FOREIGN KEY (captain_member_id) REFERENCES members(id)
   )`,
+  `CREATE TABLE IF NOT EXISTS admins (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(80) NOT NULL UNIQUE,
+    email VARCHAR(190) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role ENUM('superadmin','admin') NOT NULL DEFAULT 'admin',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_by INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  )`,
 ];
 
 async function hasColumn(table: string, column: string): Promise<boolean> {
@@ -169,6 +181,16 @@ async function ensureSchema(): Promise<void> {
     // First run: seed the demo events (without their demo players) so the site isn't empty.
     const { INITIAL_EVENTS_LIST } = await import('@/data/initialData');
     for (const evt of INITIAL_EVENTS_LIST) await upsertEvent({ ...evt, confirmed: [], waiting: [] });
+  }
+  const [adminRows] = await pool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM admins');
+  if (Number(adminRows[0].n) === 0) {
+    const defaultUser = (process.env.ADMIN_USERNAME || 'admin').trim() || 'admin';
+    const defaultEmail = (process.env.ADMIN_EMAIL || process.env.GMAIL_USER || 'admin@poboarena.local').trim().toLowerCase();
+    const defaultPass = (process.env.ADMIN_PASSWORD || 'admin123').trim() || 'admin123';
+    await pool().query(
+      "INSERT INTO admins (username, email, password_hash, role, is_active) VALUES (?,?,?,'superadmin',1)",
+      [defaultUser, defaultEmail, hashPassword(defaultPass)]
+    );
   }
 }
 

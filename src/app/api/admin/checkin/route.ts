@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db } from '@/lib/db';
-import { readSession, unauthorized } from '@/lib/session';
+import { getAdminSession } from '@/lib/adminAuth';
+import { unauthorized } from '@/lib/session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
-  const admin = readSession(req, 'admin');
+  const admin = await getAdminSession(req);
   if (!admin) return unauthorized();
   const body = (await req.json().catch(() => ({}))) as { code?: string; eventId?: string };
   const code = String(body.code || '').trim().toUpperCase();
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
      SET r.checked_in_at=NOW(), r.checked_in_by=?
      WHERE r.ticket_code=? AND r.status='confirmed' AND r.checked_in_at IS NULL
        AND e.status IN ('open', 'live') AND (?='' OR r.event_id=?)`,
-    [admin, code, eventId, eventId]
+    [admin.username, code, eventId, eventId]
   );
 
   const [rows] = await pool.query<RowDataPacket[]>(

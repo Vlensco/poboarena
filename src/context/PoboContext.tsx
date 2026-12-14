@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useLayoutEffect,
 import { usePathname, useRouter } from 'next/navigation';
 import {
   ALL_TEAM_KEYS,
+  AdminProfile,
   AppState,
   CountryCode,
   LeaderboardRow,
@@ -68,6 +69,9 @@ interface PoboContextValue {
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   isAdminLoggedIn: boolean;
+  adminProfile: AdminProfile | null;
+  setAdminProfile: (profile: AdminProfile | null) => void;
+  completeAdminSession: (profile: AdminProfile) => Promise<void>;
   currentUserAccount: UserAccount | null;
   activeUserAccount: UserAccount;
   isLoginModalOpen: boolean;
@@ -97,7 +101,10 @@ interface PoboContextValue {
   handlePromoteWaiting: (id: string) => boolean;
   handleUpdateEvent: (updatedEvent: MatchdayEvent) => void;
   handlePostNewEvent: (newEvent: MatchdayEvent) => void;
-  handleDeleteEvent: (eventId: string) => void;
+  handleDeleteEvent: (
+    eventId: string,
+    force?: boolean
+  ) => Promise<{ ok: boolean; hasActiveRegistrations?: boolean; activeCount?: number; error?: string }>;
   handleResetEvent: () => void;
   handleGenerateTeams: (overrideConfig?: {
     maxTeams?: number;
@@ -145,18 +152,18 @@ interface PoboContextValue {
 
 export interface AdminRecap {
   summary: {
-    id: string; title: string; date: string; currency: string; price: number; status: string; capacity: number;
-    confirmed: number; waiting: number; checkedIn: number; revenue: number; pendingPayments: number;
+    id: string; title: string; date: string; currency: string; price: number; status: string; createdAt?: string; capacity: number;
+    confirmed: number; waiting: number; checkedIn: number; revenue: number; paidPayments?: number; pendingPayments: number; failedPayments?: number;
   }[];
   registrations: {
-    id: number; eventId: string; eventTitle: string; name: string; email: string; wa: string; year: number; address: string;
+    id: number; memberId?: number; eventId: string; eventTitle: string; name: string; email: string; wa: string; year: number; address: string;
     birthDate?: string | null; shirtSize?: string | null; avatarUrl?: string | null;
     position: string; status: string; ticketCode: string; orderId: string | null; checkedInAt: string | null;
     checkedInBy: string | null; registeredAt: string; amount: number | null; currency: string | null; method: string | null;
     paymentStatus: string | null; teamName?: string | null;
   }[];
   payments: {
-    orderId: string; eventId: string; eventTitle: string | null; name: string; email: string; wa: string; amount: number;
+    orderId: string; memberId?: number; eventId: string; eventTitle: string | null; name: string; email: string; wa: string; amount: number;
     currency: string; status: 'PAID' | 'PENDING' | 'FAILED'; method: string | null; midtransStatus: string | null;
     createdAt: string; paidAt: string | null;
   }[];
@@ -230,6 +237,7 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isCustomReloading, setIsCustomReloading] = useState(false);
   const reloadingRef = useRef(false);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [adminProfile, setAdminProfile] = useState<AdminProfile | null>(null);
   const [currentUserAccount, setCurrentUserAccount] = useState<UserAccount | null>(null);
   const [memberTickets, setMemberTickets] = useState<TicketInfo[]>([]);
   const [pendingOrders, setPendingOrders] = useState<string[]>([]);
@@ -457,9 +465,11 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (async () => {
       try {
         const res = await fetch('/api/admin/session', { cache: 'no-store' }).catch(() => null);
-        const admin = Boolean(res && (await res.json().catch(() => null))?.admin);
+        const sessData = res ? await res.json().catch(() => null) : null;
+        const admin = Boolean(sessData?.admin);
         if (cancelled) return;
         setIsAdminLoggedIn(admin);
+        setAdminProfile(admin && sessData?.profile ? (sessData.profile as AdminProfile) : null);
         if (!admin) {
           try {
             sessionStorage.setItem(SESSION_ADMIN_KEY, 'false');
@@ -485,13 +495,12 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => clearInterval(t);
   }, [isHydrated, isAdminLoggedIn, refreshEvents]);
 
-  // Admin: save every changed/deleted event to MySQL (debounced).
+  // Admin: save every changed event to MySQL (debounced). Deletions are handled directly in handleDeleteEvent.
   useEffect(() => {
     const synced = syncedEventsRef.current;
     if (!isHydrated || !isAdminLoggedIn || !synced) return;
     const changed = state.eventsList.filter(e => synced.get(e.id) !== JSON.stringify(e));
-    const removed = [...synced.keys()].filter(id => !state.eventsList.some(e => e.id === id));
-    if (!changed.length && !removed.length) return;
+    if (!changed.length) return;
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     const handle = setTimeout(async () => {
       for (const e of changed) {
@@ -499,17 +508,10 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (res.ok) synced.set(e.id, JSON.stringify(e));
         else showToastRef.current('error', `Gagal menyimpan "${e.title}" ke database.`, 'Sinkron Gagal');
       }
-      for (const id of removed) {
-        const res = await fetch(`/api/admin/events?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) synced.delete(id);
-        else showToastRef.current('error', data.error || 'Gagal menghapus event.', 'Hapus Dibatalkan');
-      }
       if (syncTimerRef.current === handle) syncTimerRef.current = null;
-      if (removed.some(id => synced.has(id))) void refreshEvents(true); // restore events the server refused to delete
     }, 700);
     syncTimerRef.current = handle;
-  }, [state.eventsList, isAdminLoggedIn, isHydrated, refreshEvents]);
+  }, [state.eventsList, isAdminLoggedIn, isHydrated]);
 
   useEffect(() => {
     if (!isHydrated || isAdminLoggedIn) return; // don't cache admin-only contact data in the browser
@@ -1143,24 +1145,60 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  const handleDeleteEvent = (eventId: string) => {
+  const handleDeleteEvent = async (
+    eventId: string,
+    force = false
+  ): Promise<{ ok: boolean; hasActiveRegistrations?: boolean; activeCount?: number; error?: string }> => {
     if (state.eventsList.length <= 1) {
-      showToast(
-        'warning',
-        'Tidak dapat menghapus event terakhir. Buat event lain terlebih dahulu.',
-        'Gagal Menghapus'
-      );
-      return;
+      const msg = 'Tidak dapat menghapus event terakhir. Buat event lain terlebih dahulu.';
+      showToast('warning', msg, 'Gagal Menghapus');
+      return { ok: false, error: msg };
     }
 
     const targetEvent = state.eventsList.find(e => e.id === eventId);
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+
+    const res = await fetch(
+      `/api/admin/events?id=${encodeURIComponent(eventId)}${force ? '&force=true' : ''}`,
+      { method: 'DELETE' }
+    ).catch(() => null);
+    const data = (res ? await res.json().catch(() => null) : null) as {
+      ok?: boolean;
+      hasActiveRegistrations?: boolean;
+      activeCount?: number;
+      error?: string;
+    } | null;
+
+    if (!res?.ok || !data?.ok) {
+      if (!data?.hasActiveRegistrations) {
+        showToast('error', data?.error || 'Gagal menghapus event dari database.', 'Hapus Gagal');
+      }
+      return {
+        ok: false,
+        hasActiveRegistrations: Boolean(data?.hasActiveRegistrations),
+        activeCount: data?.activeCount,
+        error: data?.error || 'Gagal menghapus event.',
+      };
+    }
+
+    syncedEventsRef.current?.delete(eventId);
     const remainingEvents = state.eventsList.filter(e => e.id !== eventId);
     const nextEvent = remainingEvents[0];
+
+    try {
+      sessionStorage.setItem(SESSION_EVENTS_CACHE_KEY, JSON.stringify(remainingEvents));
+      if (nextEvent) sessionStorage.setItem(SESSION_EVENT_ID_KEY, nextEvent.id);
+    } catch {
+      // ignore
+    }
 
     const newLog: UserActivityLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      userName: 'Admin',
+      userName: adminProfile?.username || 'Admin',
       userWa: 'admin',
       action: 'Deleted Event',
       category: 'auth',
@@ -1178,7 +1216,9 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
       activityLogs: [newLog, ...prev.activityLogs],
     }));
 
-    showToast('info', `Event "${targetEvent?.title || 'Event'}" dihapus.`, 'Event Dihapus');
+    void loadAdminRecap();
+    showToast('success', `Event "${targetEvent?.title || 'Event'}" berhasil dihapus permanen.`, 'Event Dihapus');
+    return { ok: true };
   };
 
   const handleGenerateTeams = (overrideConfig?: {
@@ -1354,20 +1394,28 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
   };
 
-  const handleAdminLogin = async (username: string, pass: string): Promise<boolean> => {
-    const res = await fetch('/api/admin/session', {
-      method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ username, password: pass }),
-    }).catch(() => null);
-    if (res?.ok) {
+  const completeAdminSession = useCallback(
+    async (profile: AdminProfile) => {
       setIsAdminLoggedIn(true);
+      setAdminProfile(profile);
       syncedEventsRef.current = null;
       await refreshEvents(true);
       await loadAdminRecap();
       navigateToPage('admin');
-      logActivity('Admin', 'admin', 'Admin Login', 'auth', 'Logged into Backoffice Session Master');
-      showToast('success', 'Login Admin berhasil.', 'Admin Aktif');
+      showToast('success', `Masuk sebagai ${profile.role === 'superadmin' ? 'Superadmin' : 'Admin'} (${profile.username}).`, 'Admin Aktif');
+    },
+    [refreshEvents, loadAdminRecap, navigateToPage, showToast]
+  );
+
+  const handleAdminLogin = async (username: string, pass: string): Promise<boolean> => {
+    const res = await fetch('/api/admin/session', {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ action: 'login', identifier: username, password: pass }),
+    }).catch(() => null);
+    const data = res ? await res.json().catch(() => null) : null;
+    if (res?.ok && data?.admin && data?.profile) {
+      await completeAdminSession(data.profile as AdminProfile);
       return true;
     }
     return false;
@@ -1382,6 +1430,7 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
       // ignore
     }
     setAdminRecap(null);
+    setAdminProfile(null);
     setIsAdminLoggedIn(false);
     navigateToPage('home');
     showToast('info', 'Keluar dari sesi Admin.', 'Logout');
@@ -1519,7 +1568,8 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (avatarFile) {
       try {
         const form = new FormData();
-        form.append('file', new File([await resizeImage(avatarFile, 512)], 'avatar.jpg', { type: 'image/jpeg' }));
+        const blob = await resizeImage(avatarFile, 512);
+        form.append('file', new File([blob], blob.type === 'image/webp' ? 'avatar.webp' : 'avatar.jpg', { type: blob.type || 'image/webp' }));
         const avRes = await fetch('/api/members/avatar', { method: 'POST', body: form });
         const avData = await avRes.json().catch(() => null);
         if (avRes.ok && avData?.ok && avData.member) {
@@ -1666,6 +1716,9 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
         searchQuery,
         setSearchQuery,
         isAdminLoggedIn,
+        adminProfile,
+        setAdminProfile,
+        completeAdminSession,
         currentUserAccount,
         activeUserAccount,
         isLoginModalOpen,
