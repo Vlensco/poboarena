@@ -27,7 +27,7 @@ export const MembersPanel: React.FC = () => {
   const statsOf = (id: string) => board?.find(r => `mem-${r.memberId}` === id);
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <SectionHeader title={`Member (${members.length})`} subtitle="Data lengkap pendaftar. Klik baris mana saja untuk membuka detail profil, tiket, dan riwayat pembayaran." />
       <div className="relative mb-4 max-w-md">
         <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />

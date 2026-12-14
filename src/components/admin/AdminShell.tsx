@@ -1,5 +1,6 @@
 'use client';
 
+import { PoboLogo } from '@/components/PoboLogo';
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import {
   LayoutDashboard,
@@ -89,8 +90,8 @@ export const AdminShell: React.FC = () => {
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900 lg:flex">
       <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 bg-zinc-950 text-zinc-400 sticky top-0 h-screen p-4">
-        <div className="text-white text-xl font-extrabold tracking-tight px-2 mb-1">
-          POBO<span className="text-[#ed3237]">.</span>
+        <div className="px-2 mb-1">
+          <PoboLogo size="sm" variant="light" />
         </div>
         <div className="text-xs text-zinc-500 px-2 mb-6">
           Admin Console{adminProfile ? ` · ${adminProfile.role === 'superadmin' ? 'Superadmin' : adminProfile.username}` : ''}
@@ -130,8 +131,8 @@ export const AdminShell: React.FC = () => {
 
       {/* Mobile top bar */}
       <header className="lg:hidden sticky top-0 z-30 bg-zinc-950 text-white flex items-center justify-between px-4 h-14">
-        <span className="text-lg font-extrabold">
-          POBO<span className="text-[#ed3237]">.</span> <span className="text-xs font-medium text-zinc-400">Admin</span>
+        <span className="flex items-center gap-2">
+          <PoboLogo size="sm" variant="light" /> <span className="text-xs font-medium text-zinc-400">Admin</span>
         </span>
         <button type="button" onClick={handleAdminLogout} className="min-h-[36px] px-2 rounded-lg hover:bg-zinc-900 text-xs text-zinc-300 flex items-center gap-1.5 cursor-pointer">
           <LogOut className="w-4 h-4" /> Keluar

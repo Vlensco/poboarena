@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, ExternalLink, ImagePlus, Link2, RefreshCw, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Download, ExternalLink, ImagePlus, Link2, RefreshCw, Trash2, X } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { Button, Card, EmptyState, SectionHeader, inputCls } from './ui';
 
@@ -40,6 +40,15 @@ export const EventPhotos: React.FC = () => {
   const [driveUrl, setDriveUrl] = useState(evt.driveFolderUrl || '');
   const [syncingDrive, setSyncingDrive] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const checkedCount = photos.filter(u => checked.has(u)).length;
+  const toggleChecked = (url: string) =>
+    setChecked(prev => {
+      const next = new Set(prev);
+      if (next.has(url)) next.delete(url);
+      else next.add(url);
+      return next;
+    });
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -116,18 +125,28 @@ export const EventPhotos: React.FC = () => {
     }
   };
 
-  const remove = (url: string) =>
+  const removeMany = (urls: string[], title: string) => {
+    if (!urls.length) return;
+    const drop = new Set(urls);
     requestConfirm({
-      title: 'Hapus foto?',
-      message: 'Foto dihapus dari galeri event.',
+      title,
+      message:
+        urls.length === 1
+          ? 'Foto dihapus dari galeri event.'
+          : `${urls.length} foto dihapus dari galeri event. Foto upload lokal ikut terhapus permanen.`,
       confirmLabel: 'Hapus',
       isDestructive: true,
       onConfirm: () => {
         setSelectedIndex(null);
-        handleUpdateEvent({ ...evt, galleryUrls: photos.filter(u => u !== url) });
-        if (url.startsWith('/api/photos/')) void fetch(`/api/admin/photos?url=${encodeURIComponent(url)}`, { method: 'DELETE' });
+        setChecked(new Set());
+        handleUpdateEvent({ ...evt, galleryUrls: photos.filter(u => !drop.has(u)) });
+        for (const url of drop) {
+          if (url.startsWith('/api/photos/')) void fetch(`/api/admin/photos?url=${encodeURIComponent(url)}`, { method: 'DELETE' });
+        }
       },
     });
+  };
+  const remove = (url: string) => removeMany([url], 'Hapus foto?');
 
   const activePhoto = selectedIndex !== null ? photos[selectedIndex] : null;
 
@@ -174,7 +193,7 @@ export const EventPhotos: React.FC = () => {
           title={`Foto event (${photos.length})`}
           subtitle="Klik foto mana saja untuk melihat detail, sumber file, dan unduhan. Dokumentasi tampil di tab Foto member setelah check-in."
           action={
-            <>
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 ref={inputRef}
                 type="file"
@@ -187,7 +206,27 @@ export const EventPhotos: React.FC = () => {
               <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={Boolean(progress)}>
                 <ImagePlus className="w-4 h-4" /> {progress || 'Upload manual'}
               </Button>
-            </>
+              {photos.length > 0 && (
+                <>
+                  <Button
+                    variant="ghost"
+                    onClick={() => setChecked(checkedCount === photos.length ? new Set() : new Set(photos))}
+                  >
+                    {checkedCount === photos.length ? 'Batal pilih' : 'Pilih semua'}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={checkedCount === 0}
+                    onClick={() => removeMany(photos.filter(u => checked.has(u)), `Hapus ${checkedCount} foto terpilih?`)}
+                  >
+                    <Trash2 className="w-4 h-4" /> Hapus terpilih ({checkedCount})
+                  </Button>
+                  <Button variant="danger" onClick={() => removeMany(photos, `Hapus semua ${photos.length} foto?`)}>
+                    <Trash2 className="w-4 h-4" /> Hapus semua
+                  </Button>
+                </>
+              )}
+            </div>
           }
         />
         {photos.length === 0 ? (
@@ -195,7 +234,10 @@ export const EventPhotos: React.FC = () => {
         ) : (
           <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
             {photos.map((url, idx) => (
-              <li key={`${url}-${idx}`} className="relative group aspect-square rounded-lg overflow-hidden bg-zinc-100 border border-zinc-200">
+              <li
+                key={`${url}-${idx}`}
+                className={`relative group aspect-square rounded-lg overflow-hidden bg-zinc-100 border ${checked.has(url) ? 'border-[#ed3237] ring-2 ring-[#ed3237]' : 'border-zinc-200'}`}
+              >
                 <button
                   type="button"
                   onClick={() => setSelectedIndex(idx)}
@@ -204,6 +246,16 @@ export const EventPhotos: React.FC = () => {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={url} alt={`${evt.title} foto ${idx + 1}`} loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition" />
+                </button>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked.has(url)}
+                  aria-label={`Pilih foto #${idx + 1}`}
+                  onClick={() => toggleChecked(url)}
+                  className={`absolute top-1.5 left-1.5 w-8 h-8 rounded-md border-2 flex items-center justify-center cursor-pointer transition ${checked.has(url) ? 'bg-[#ed3237] border-[#ed3237] text-white' : 'bg-white/90 border-zinc-300 text-transparent'}`}
+                >
+                  <Check className="w-4 h-4" strokeWidth={3} />
                 </button>
                 <span className="pointer-events-none absolute bottom-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/70 text-white">
                   #{idx + 1} · {url.startsWith('/api/drive-image') ? 'Drive' : 'Upload'}

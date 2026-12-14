@@ -11,7 +11,7 @@ const MEDAL = ['bg-amber-400 text-amber-950', 'bg-zinc-300 text-zinc-800', 'bg-o
 export const LeaderboardPanel: React.FC = () => {
   const { rows, reload } = useLeaderboard();
   return (
-    <div className="max-w-6xl">
+    <div>
       <SectionHeader
         title="Leaderboard pemain"
         subtitle="Poin lintas semua event. Dihitung ulang otomatis dari skor, check-in, gol/assist, dan MVP."

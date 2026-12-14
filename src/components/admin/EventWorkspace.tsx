@@ -119,7 +119,7 @@ export const EventWorkspace: React.FC = () => {
   }
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="text-sm text-zinc-500">Event /</span>
