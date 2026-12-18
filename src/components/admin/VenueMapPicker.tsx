@@ -124,11 +124,14 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
         return;
       }
 
-      const res = await fetch(`/api/maps?action=search&q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+      const res = await fetch(
+        `/api/maps?action=search&q=${encodeURIComponent(q)}&country=id&lat=${center.lat.toFixed(5)}&lng=${center.lng.toFixed(5)}`,
+        { cache: 'no-store' }
+      );
       const data = (await res.json().catch(() => null)) as { ok?: boolean; results?: SearchPlace[] } | null;
       const list = data?.results || [];
       if (list.length === 0) {
-        setSearchError('Lokasi tidak ditemukan. Coba kata kunci lebih spesifik, tempel link Google Maps, atau klik langsung di peta.');
+        setSearchError('Lokasi tidak ditemukan di peta Indonesia. Buka di Google Maps lewat tombol di bawah, salin link Share (maps.app.goo.gl), lalu tempel di kolom cari ini — atau klik langsung di peta.');
       } else {
         setResults(list);
       }
@@ -321,27 +324,54 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
       </div>
 
       {searchError && (
-        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">{searchError}</p>
+        <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <p className="flex-1 min-w-[200px]">{searchError}</p>
+          {searchText.trim() && !isGoogleMapsUrl(searchText.trim()) && (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchText.trim())}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-950 font-semibold hover:bg-amber-100 shrink-0"
+            >
+              Cari di Google Maps <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
+        </div>
       )}
 
       {results.length > 0 && (
-        <ul className="divide-y divide-zinc-100 bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-sm max-h-52 overflow-y-auto">
-          {results.map((r, idx) => (
-            <li key={`${r.lat}-${r.lng}-${idx}`}>
-              <button
-                type="button"
-                onClick={() => selectPlace(r)}
-                className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-50 flex items-start gap-2.5 cursor-pointer transition"
+        <div className="bg-white border border-zinc-200 rounded-xl overflow-hidden shadow-sm">
+          <ul className="divide-y divide-zinc-100 max-h-56 overflow-y-auto">
+            {results.map((r, idx) => (
+              <li key={`${r.lat}-${r.lng}-${idx}`}>
+                <button
+                  type="button"
+                  onClick={() => selectPlace(r)}
+                  className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-50 flex items-start gap-2.5 cursor-pointer transition"
+                >
+                  <MapPin className="w-4 h-4 text-[#ed3237] shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-zinc-900 truncate">{r.name}</div>
+                    <div className="text-[11px] text-zinc-500 line-clamp-2">{r.address}</div>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {searchText.trim() && !isGoogleMapsUrl(searchText.trim()) && (
+            <div className="px-3.5 py-2 bg-zinc-50 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-600">
+              <span>Lokasi belum pas? Salin link Share dari Google Maps lalu tempel di kolom atas.</span>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchText.trim())}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-zinc-900 hover:underline shrink-0"
               >
-                <MapPin className="w-4 h-4 text-[#ed3237] shrink-0 mt-0.5" />
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-zinc-900 truncate">{r.name}</div>
-                  <div className="text-[11px] text-zinc-500 line-clamp-2">{r.address}</div>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
+                Cari &ldquo;{searchText.trim()}&rdquo; di Google Maps <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Interactive Map OR Google Maps Embed Preview */}

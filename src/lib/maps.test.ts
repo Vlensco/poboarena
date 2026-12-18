@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGoogleMapsEmbedUrl, buildGoogleMapsUrl, isGoogleMapsUrl, parseGoogleMapsCoords } from './maps.ts';
+import {
+  buildGoogleMapsEmbedUrl,
+  buildGoogleMapsUrl,
+  isGoogleMapsUrl,
+  parseGoogleMapsCoords,
+  parseGoogleMapsHtmlTitle,
+  rankAndDedupePlaces,
+} from './maps.ts';
 
 test('parseGoogleMapsCoords extracts lat/lng and place name from common Google Maps URLs', () => {
   const placeUrl = 'https://www.google.com/maps/place/Elite+2+Mini+Soccer/@1.151234,104.032198,17z/data=!3m1!4b1!4m6!3m5!1s0x0!8m2!3d1.151299!4d104.032255';
@@ -40,4 +47,55 @@ test('buildGoogleMapsUrl and embed URL prefer coordinates and fall back to venue
     buildGoogleMapsUrl({ venue: 'Elite 2 Bengkong' }),
     'https://www.google.com/maps/search/?api=1&query=Elite%202%20Bengkong'
   );
+});
+
+test('parseGoogleMapsCoords extracts staticmap center coords and og:title from short-link HTML', () => {
+  const html =
+    '<meta property="og:title" content="Guard Arena Batam · Google Maps">' +
+    '<meta property="og:image" content="https://maps.google.com/maps/api/staticmap?center=1.1384409%2C104.0119633&zoom=16">';
+  const coords = parseGoogleMapsCoords(html);
+  assert.ok(coords);
+  assert.equal(coords.lat, 1.1384409);
+  assert.equal(coords.lng, 104.0119633);
+  assert.equal(parseGoogleMapsHtmlTitle(html), 'Guard Arena Batam');
+});
+
+test('rankAndDedupePlaces filters out foreign noise and puts exact Indonesian POI first', () => {
+  const ranked = rankAndDedupePlaces(
+    [
+      {
+        name: 'Coast Guard House Historic Inn',
+        address: 'Arena Cove, Point Arena, CA, United States',
+        lat: 38.91,
+        lng: -123.7,
+        mapUrl: 'https://maps.google.com',
+        countryCode: 'US',
+        isPoi: true,
+      },
+      {
+        name: 'Batam Arena',
+        address: 'Jalan Trans Barelang, Batam, Kepulauan Riau, Indonesia',
+        lat: 1.0242,
+        lng: 104.0119,
+        mapUrl: 'https://maps.google.com',
+        countryCode: 'ID',
+        isPoi: true,
+      },
+      {
+        name: 'Guard Arena',
+        address: 'Komplek Baloi Blok 5, Lubuk Baja, Kepulauan Riau, 29444',
+        lat: 1.1384409,
+        lng: 104.0119633,
+        mapUrl: 'https://maps.google.com',
+        countryCode: 'IDN',
+        isPoi: true,
+        providerScore: 100,
+      },
+    ],
+    'guard arena batam',
+    { allowedCountries: ['ID'], biasLat: 1.130475, biasLng: 104.053048 }
+  );
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0].name, 'Guard Arena');
+  assert.equal(ranked.some(r => r.name.includes('Coast Guard')), false);
 });
