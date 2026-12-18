@@ -7,6 +7,7 @@ import {
   rankAndDedupePlaces,
   type SearchPlaceCandidate,
 } from '@/lib/maps';
+import { getGoogleTileSession } from '@/lib/googleTiles';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -322,6 +323,11 @@ async function reverseNominatim(lat: number, lng: number): Promise<PlaceResult> 
 
 export async function GET(req: NextRequest) {
   const action = (req.nextUrl.searchParams.get('action') || 'search').trim();
+
+  if (action === 'tiles') {
+    const provider = (await getGoogleTileSession()) ? 'google' : 'osm';
+    return NextResponse.json({ ok: true, provider });
+  }
 
   if (action === 'reverse') {
     const lat = Number(req.nextUrl.searchParams.get('lat'));

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Crosshair, ExternalLink, Loader2, Map as MapIcon, MapPin, Minus, Plus, Search } from 'lucide-react';
 import { buildGoogleMapsEmbedUrl, buildGoogleMapsUrl, isGoogleMapsUrl } from '@/lib/maps';
 import { inputCls } from './ui';
@@ -22,6 +22,8 @@ interface SearchPlace {
 }
 
 const TILE_SIZE = 256;
+const MIN_ZOOM = 4;
+const MAX_ZOOM = 19;
 // Default center: Batam, Indonesia
 const DEFAULT_LAT = 1.130475;
 const DEFAULT_LNG = 104.053048;
@@ -61,7 +63,47 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
   const [results, setResults] = useState<SearchPlace[]>([]);
   const [searchError, setSearchError] = useState<string | null>(null);
 
+  const [tileProvider, setTileProvider] = useState<'google' | 'osm'>('osm');
+
   const mapBoxRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef({ center, zoom });
+  viewRef.current = { center, zoom };
+
+  useEffect(() => {
+    fetch('/api/maps?action=tiles', { cache: 'no-store' })
+      .then(r => r.json())
+      .then((d: { provider?: string }) => setTileProvider(d.provider === 'google' ? 'google' : 'osm'))
+      .catch(() => {});
+  }, []);
+
+  // Trackpad two-finger scroll / pinch / mouse wheel zooms around the cursor, like Google Maps.
+  // Native listener because React's onWheel is passive and can't stop the page from scrolling.
+  useEffect(() => {
+    const el = mapBoxRef.current;
+    if (!el) return;
+    let acc = 0;
+    let lastStep = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      acc += e.deltaMode === 1 ? e.deltaY * 40 : e.ctrlKey ? e.deltaY * 4 : e.deltaY;
+      const now = Date.now();
+      if (Math.abs(acc) < 50 || now - lastStep < 140) return;
+      const { center: c, zoom: z } = viewRef.current;
+      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z + (acc > 0 ? -1 : 1)));
+      acc = 0;
+      lastStep = now;
+      if (nextZoom === z) return;
+      const rect = el.getBoundingClientRect();
+      const ox = e.clientX - rect.left - rect.width / 2;
+      const oy = e.clientY - rect.top - rect.height / 2;
+      const w = latLngToWorld(c.lat, c.lng, z);
+      const f = Math.pow(2, nextZoom - z);
+      setCenter(worldToLatLng((w.x + ox) * f - ox, (w.y + oy) * f - oy, nextZoom));
+      setZoom(nextZoom);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [mapMode]);
   const dragRef = useRef<{
     startX: number;
     startY: number;
@@ -242,7 +284,10 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
       if (ty < 0 || ty >= maxTile) continue;
       tiles.push({
         key: `${zoom}-${centerTileX + dx}-${ty}`,
-        url: `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`,
+        url:
+          tileProvider === 'google'
+            ? `/api/maps/tile/${zoom}/${tx}/${ty}`
+            : `https://tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`,
         left: (centerTileX + dx) * TILE_SIZE - centerWorld.x,
         top: ty * TILE_SIZE - centerWorld.y,
       });
@@ -433,7 +478,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
               </>
             ) : (
               <>
-                <MapIcon className="w-3.5 h-3.5 text-[#ed3237]" /> Klik di peta untuk menaruh pin · Geser untuk pindah
+                <MapIcon className="w-3.5 h-3.5 text-[#ed3237]" /> Klik untuk menaruh pin · Geser untuk pindah · Scroll / 2 jari untuk zoom
               </>
             )}
           </div>
@@ -445,7 +490,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
           >
             <button
               type="button"
-              onClick={() => setZoom(z => Math.min(18, z + 1))}
+              onClick={() => setZoom(z => Math.min(MAX_ZOOM, z + 1))}
               aria-label="Perbesar peta"
               className="w-8 h-8 rounded-lg bg-white border border-zinc-300 shadow flex items-center justify-center text-zinc-800 hover:bg-zinc-50 cursor-pointer"
             >
@@ -453,7 +498,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
             </button>
             <button
               type="button"
-              onClick={() => setZoom(z => Math.max(4, z - 1))}
+              onClick={() => setZoom(z => Math.max(MIN_ZOOM, z - 1))}
               aria-label="Perkecil peta"
               className="w-8 h-8 rounded-lg bg-white border border-zinc-300 shadow flex items-center justify-center text-zinc-800 hover:bg-zinc-50 cursor-pointer"
             >
@@ -471,7 +516,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
           </div>
 
           <span className="absolute bottom-1 right-2 z-10 text-[10px] bg-white/80 px-1.5 rounded text-zinc-600 pointer-events-none">
-            © OpenStreetMap
+            {tileProvider === 'google' ? `Data peta ©${new Date().getFullYear()} Google` : '© OpenStreetMap'}
           </span>
         </div>
       ) : (
