@@ -6,6 +6,7 @@ import { usePoboApp } from '@/context/PoboContext';
 import { isSeminarEvent, POSITION_LABEL, POSITIONS } from '@/lib/capacity';
 import type { Position } from '@/types';
 import { AdminDetailModal, type AdminModalTarget } from './AdminDetailModal';
+import { AdminFilterDropdown } from './AdminFilterDropdown';
 import { Avatar, Button, Card, EmptyState, Pill, inputCls, money, tdCls, thCls } from './ui';
 
 export const EventParticipants: React.FC = () => {
@@ -16,6 +17,10 @@ export const EventParticipants: React.FC = () => {
   const evt = state.currentEvent;
   const seminar = isSeminarEvent(evt);
   const [pos, setPos] = useState<'all' | Position>('all');
+  const [checkinFilter, setCheckinFilter] = useState<'all' | 'checked_in' | 'not_checked_in'>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftPos, setDraftPos] = useState<'all' | Position>('all');
+  const [draftCheckin, setDraftCheckin] = useState<'all' | 'checked_in' | 'not_checked_in'>('all');
   const [q, setQ] = useState('');
   const [detailTarget, setDetailTarget] = useState<AdminModalTarget | null>(null);
 
@@ -24,7 +29,10 @@ export const EventParticipants: React.FC = () => {
   const failed = (adminRecap?.payments || []).filter(p => p.eventId === evt.id && p.status === 'FAILED');
   const needle = q.trim().toLowerCase();
   const rows = regs.filter(
-    r => (seminar || pos === 'all' || r.position === pos) && (!needle || [r.name, r.email, r.wa, r.ticketCode, r.teamName].some(v => v?.toLowerCase().includes(needle)))
+    r =>
+      (seminar || pos === 'all' || r.position === pos) &&
+      (checkinFilter === 'all' || (checkinFilter === 'checked_in' ? Boolean(r.checkedInAt) : !r.checkedInAt)) &&
+      (!needle || [r.name, r.email, r.wa, r.ticketCode, r.teamName].some(v => v?.toLowerCase().includes(needle)))
   );
   const refreshSoon = () => setTimeout(() => void loadAdminRecap(), 700);
 
@@ -53,23 +61,73 @@ export const EventParticipants: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2 items-center">
-        {!seminar && (
-          <div className="flex gap-1 bg-zinc-100 p-1 rounded-lg overflow-x-auto">
-            {(['all', ...POSITIONS] as const).map(p => {
-              const n = p === 'all' ? regs.length : regs.filter(r => r.position === p).length;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPos(p)}
-                  className={`px-3 py-1.5 rounded-md text-sm whitespace-nowrap cursor-pointer ${pos === p ? 'bg-white shadow-sm font-semibold' : 'text-zinc-600'}`}
-                >
-                  {p === 'all' ? 'Semua' : POSITION_LABEL[p]} <span className="text-zinc-400">{n}</span>
-                </button>
-              );
-            })}
+        <AdminFilterDropdown
+          open={filterOpen}
+          onOpenChange={open => {
+            if (open) {
+              setDraftPos(pos);
+              setDraftCheckin(checkinFilter);
+            }
+            setFilterOpen(open);
+          }}
+          title="Filter Peserta"
+          activeCount={(!seminar && pos !== 'all' ? 1 : 0) + (checkinFilter !== 'all' ? 1 : 0)}
+          chips={[
+            ...(!seminar && pos !== 'all'
+              ? [{ label: `Posisi: ${POSITION_LABEL[pos]}`, onRemove: () => setPos('all') }]
+              : []),
+            ...(checkinFilter !== 'all'
+              ? [{
+                  label: checkinFilter === 'checked_in' ? 'Sudah Check-in' : 'Belum Check-in',
+                  onRemove: () => setCheckinFilter('all'),
+                }]
+              : []),
+          ]}
+          onSave={() => {
+            setPos(draftPos);
+            setCheckinFilter(draftCheckin);
+            setFilterOpen(false);
+          }}
+          onReset={() => {
+            setPos('all');
+            setCheckinFilter('all');
+            setDraftPos('all');
+            setDraftCheckin('all');
+            setFilterOpen(false);
+          }}
+        >
+          {!seminar && (
+            <div>
+              <label htmlFor="part-pos" className="block text-[11px] font-medium text-zinc-500 mb-1">Posisi</label>
+              <select
+                id="part-pos"
+                value={draftPos}
+                onChange={e => setDraftPos(e.target.value as 'all' | Position)}
+                className={inputCls}
+              >
+                <option value="all">Semua posisi ({regs.length})</option>
+                {POSITIONS.map(p => (
+                  <option key={p} value={p}>
+                    {POSITION_LABEL[p]} ({regs.filter(r => r.position === p).length})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label htmlFor="part-checkin" className="block text-[11px] font-medium text-zinc-500 mb-1">Status Check-in</label>
+            <select
+              id="part-checkin"
+              value={draftCheckin}
+              onChange={e => setDraftCheckin(e.target.value as typeof checkinFilter)}
+              className={inputCls}
+            >
+              <option value="all">Semua peserta</option>
+              <option value="checked_in">Sudah Check-in</option>
+              <option value="not_checked_in">Belum Check-in</option>
+            </select>
           </div>
-        )}
+        </AdminFilterDropdown>
         <div className="relative flex-1 min-w-[200px]">
           <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <label htmlFor="p-search" className="sr-only">Cari peserta</label>

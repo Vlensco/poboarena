@@ -1,10 +1,11 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { db } from '@/lib/db';
-import { adminRowToProfile, getAdminSession, maskEmailAddress, type AdminRow } from '@/lib/adminAuth';
+import { adminRowToProfile, getAdminSession, isMemberEmail, maskEmailAddress, type AdminRow } from '@/lib/adminAuth';
 import { sendOtpEmail } from '@/lib/mailer';
 import { emailOtpStore, generateOtpCode, isValidEmail, normalizeEmail } from '@/lib/otpStore';
-import { hashPassword, unauthorized, verifyPassword } from '@/lib/session';
+import { hashPassword, unauthorized } from '@/lib/session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ok: true, me, accounts });
 }
 
-/** Self-service profile update: change username, email (OTP verified), or password. */
+/** Self-service profile update: change username or email (OTP verified — passwordless admin accounts). */
 export async function PATCH(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
@@ -34,8 +35,6 @@ export async function PATCH(req: NextRequest) {
     action?: 'request_email_otp' | 'update_self';
     username?: string;
     email?: string;
-    currentPassword?: string;
-    newPassword?: string;
     emailOtp?: string;
   };
   const pool = await db();
@@ -48,12 +47,15 @@ export async function PATCH(req: NextRequest) {
     if (!isValidEmail(newEmail)) {
       return NextResponse.json({ ok: false, error: 'Format email tidak valid.' }, { status: 400 });
     }
-    if (!verifyPassword(String(body.currentPassword || ''), currentRow.password_hash)) {
-      return NextResponse.json({ ok: false, error: 'Password saat ini salah.' }, { status: 401 });
-    }
     const [dups] = await pool.query<AdminRow[]>('SELECT id FROM admins WHERE LOWER(email)=LOWER(?) AND id<>? LIMIT 1', [newEmail, me.id]);
     if (dups[0]) {
       return NextResponse.json({ ok: false, error: 'Email tersebut sudah digunakan admin lain.' }, { status: 409 });
+    }
+    if (await isMemberEmail(newEmail)) {
+      return NextResponse.json(
+        { ok: false, error: 'Email ini sudah terdaftar sebagai akun Member. Satu email hanya bisa digunakan untuk satu peran.' },
+        { status: 409 }
+      );
     }
     const code = generateOtpCode();
     emailOtpStore.set(`admin-email:${me.id}:${newEmail}`, {
@@ -80,8 +82,6 @@ export async function PATCH(req: NextRequest) {
 
   const nextUsername = String(body.username ?? currentRow.username).trim();
   const nextEmail = normalizeEmail(body.email ?? currentRow.email);
-  const newPassword = String(body.newPassword || '');
-  const currentPassword = String(body.currentPassword || '');
 
   if (nextUsername.length < 3 || nextUsername.length > 60) {
     return NextResponse.json({ ok: false, error: 'Username harus 3–60 karakter.' }, { status: 400 });
@@ -91,17 +91,14 @@ export async function PATCH(req: NextRequest) {
   }
 
   const emailChanged = nextEmail !== currentRow.email.toLowerCase();
-  const passwordChanged = newPassword.length > 0;
 
-  if (emailChanged || passwordChanged) {
-    if (!verifyPassword(currentPassword, currentRow.password_hash)) {
-      return NextResponse.json({ ok: false, error: 'Password saat ini wajib benar untuk mengubah email/password.' }, { status: 401 });
-    }
-  }
-  if (passwordChanged && newPassword.length < 6) {
-    return NextResponse.json({ ok: false, error: 'Password baru minimal 6 karakter.' }, { status: 400 });
-  }
   if (emailChanged) {
+    if (await isMemberEmail(nextEmail)) {
+      return NextResponse.json(
+        { ok: false, error: 'Email ini sudah terdaftar sebagai akun Member. Satu email hanya bisa digunakan untuk satu peran.' },
+        { status: 409 }
+      );
+    }
     const key = `admin-email:${me.id}:${nextEmail}`;
     const rec = emailOtpStore.get(key);
     const otp = String(body.emailOtp || '').replace(/\D/g, '');
@@ -119,10 +116,9 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Username atau email sudah digunakan admin lain.' }, { status: 409 });
   }
 
-  const nextHash = passwordChanged ? hashPassword(newPassword) : currentRow.password_hash;
   await pool.query(
-    'UPDATE admins SET username=?, email=?, password_hash=? WHERE id=?',
-    [nextUsername, nextEmail, nextHash, me.id]
+    'UPDATE admins SET username=?, email=? WHERE id=?',
+    [nextUsername, nextEmail, me.id]
   );
   const [updated] = await pool.query<AdminRow[]>('SELECT * FROM admins WHERE id=? LIMIT 1', [me.id]);
   const updatedMe = adminRowToProfile(updated[0]);
@@ -130,7 +126,7 @@ export async function PATCH(req: NextRequest) {
   return NextResponse.json({ ok: true, me: updatedMe, accounts });
 }
 
-/** SUPERADMIN ONLY: send OTP to new team admin's email and create the admin account after OTP verification. */
+/** SUPERADMIN ONLY: send OTP to new team admin's email and create passwordless OTP admin account. */
 export async function POST(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
@@ -142,21 +138,16 @@ export async function POST(req: NextRequest) {
     action?: 'request_add_otp' | 'create_admin';
     username?: string;
     email?: string;
-    password?: string;
     otp?: string;
   };
   const username = String(body.username || '').trim();
   const email = normalizeEmail(body.email || '');
-  const password = String(body.password || '');
 
   if (username.length < 3 || username.length > 60) {
     return NextResponse.json({ ok: false, error: 'Username admin baru harus 3–60 karakter.' }, { status: 400 });
   }
   if (!isValidEmail(email)) {
     return NextResponse.json({ ok: false, error: 'Email admin baru wajib diisi dengan format valid.' }, { status: 400 });
-  }
-  if (password.length < 6) {
-    return NextResponse.json({ ok: false, error: 'Password awal minimal 6 karakter.' }, { status: 400 });
   }
 
   const pool = await db();
@@ -166,6 +157,12 @@ export async function POST(req: NextRequest) {
   );
   if (dups[0]) {
     return NextResponse.json({ ok: false, error: 'Username atau email sudah terdaftar sebagai admin.' }, { status: 409 });
+  }
+  if (await isMemberEmail(email)) {
+    return NextResponse.json(
+      { ok: false, error: 'Email ini sudah terdaftar sebagai akun Member dan tidak dapat digunakan sebagai Admin.' },
+      { status: 409 }
+    );
   }
 
   const key = `admin-add:${me.id}:${email}`;
@@ -201,14 +198,16 @@ export async function POST(req: NextRequest) {
   }
   emailOtpStore.delete(key);
 
+  // Store random placeholder hash to satisfy legacy NOT NULL column while keeping login OTP-only.
+  const placeholderHash = hashPassword(crypto.randomBytes(24).toString('hex'));
   await pool.query<ResultSetHeader>(
     "INSERT INTO admins (username, email, password_hash, role, is_active, created_by) VALUES (?,?,?,'admin',1,?)",
-    [username, email, hashPassword(password), me.id]
+    [username, email, placeholderHash, me.id]
   );
   return NextResponse.json({ ok: true, accounts: await listAllAdmins() });
 }
 
-/** SUPERADMIN ONLY: toggle active status or reset another admin's password. */
+/** SUPERADMIN ONLY: toggle active status of a team admin. */
 export async function PUT(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
@@ -218,7 +217,6 @@ export async function PUT(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     id?: number;
     isActive?: boolean;
-    newPassword?: string;
   };
   const targetId = Number(body.id || 0);
   if (!targetId || targetId === me.id) {
@@ -232,9 +230,6 @@ export async function PUT(req: NextRequest) {
 
   if (typeof body.isActive === 'boolean') {
     await pool.query('UPDATE admins SET is_active=? WHERE id=?', [body.isActive ? 1 : 0, targetId]);
-  }
-  if (body.newPassword && body.newPassword.length >= 6) {
-    await pool.query('UPDATE admins SET password_hash=? WHERE id=?', [hashPassword(body.newPassword), targetId]);
   }
   return NextResponse.json({ ok: true, accounts: await listAllAdmins() });
 }

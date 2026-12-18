@@ -59,8 +59,15 @@ export async function POST(req: NextRequest) {
       }
       continue;
     }
-    const status = await settlePayment(oid);
-    results.push({ orderId: oid, status });
+    try {
+      const status = await settlePayment(oid);
+      results.push({ orderId: oid, status });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memproses pendaftaran.';
+      if (rawList.length === 1) {
+        return NextResponse.json({ ok: false, error: msg }, { status: 409 });
+      }
+    }
   }
 
   const primaryStatus = results[0]?.status ?? 'PENDING';

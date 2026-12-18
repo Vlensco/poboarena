@@ -6,6 +6,7 @@ import {
   normalizeEmail,
 } from '@/lib/otpStore';
 import { sendOtpEmail } from '@/lib/mailer';
+import { isAdminEmail } from '@/lib/adminAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Invalid email address format' },
         { status: 400 }
+      );
+    }
+
+    if (await isAdminEmail(cleanEmail)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan untuk login atau mendaftar sebagai Member.',
+        },
+        { status: 403 }
       );
     }
 

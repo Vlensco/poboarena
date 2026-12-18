@@ -3,7 +3,7 @@ import { db } from '@/lib/db';
 import { adminRowToProfile, getAdminSession, maskEmailAddress, type AdminRow } from '@/lib/adminAuth';
 import { sendOtpEmail } from '@/lib/mailer';
 import { emailOtpStore, generateOtpCode } from '@/lib/otpStore';
-import { clearSession, setSession, verifyPassword } from '@/lib/session';
+import { clearSession, setSession } from '@/lib/session';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,8 +20,8 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     action?: 'login' | 'verify_otp' | 'resend_otp';
     username?: string;
+    email?: string;
     identifier?: string;
-    password?: string;
     adminId?: number;
     code?: string;
   };
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     }
     if (record.attempts >= MAX_OTP_ATTEMPTS) {
       emailOtpStore.delete(key);
-      return NextResponse.json({ ok: false, error: 'Terlalu banyak percobaan salah. Login ulang untuk OTP baru.' }, { status: 429 });
+      return NextResponse.json({ ok: false, error: 'Terlalu banyak percobaan salah. Kirim ulang OTP baru.' }, { status: 429 });
     }
     if (record.code !== code) {
       record.attempts += 1;
@@ -63,26 +63,30 @@ export async function POST(req: NextRequest) {
     return res;
   }
 
-  // Step 1 ('login' or 'resend_otp'): verify username/email + password, then send 6-digit OTP to admin's email.
-  const identifier = String(body.identifier || body.username || '').trim();
-  const password = String(body.password || '');
-  if (!identifier || !password) {
-    return NextResponse.json({ ok: false, error: 'Username/email dan password wajib diisi.' }, { status: 400 });
+  // Passwordless Admin / Superadmin login: verify email or username exists and is active, then send 6-digit OTP to email.
+  const identifier = String(body.identifier || body.email || body.username || '').trim();
+  if (!identifier) {
+    return NextResponse.json({ ok: false, error: 'Email atau username admin wajib diisi.' }, { status: 400 });
   }
 
   const [rows] = await pool.query<AdminRow[]>(
-    'SELECT * FROM admins WHERE (LOWER(username)=LOWER(?) OR LOWER(email)=LOWER(?)) LIMIT 1',
+    'SELECT * FROM admins WHERE (LOWER(email)=LOWER(?) OR LOWER(username)=LOWER(?)) LIMIT 1',
     [identifier, identifier]
   );
   const found = rows[0];
-  if (!found || !found.is_active || !verifyPassword(password, found.password_hash)) {
-    await new Promise(r => setTimeout(r, 500));
+  if (!found) {
+    await new Promise(r => setTimeout(r, 400));
     return NextResponse.json(
-      { ok: false, error: found && !found.is_active ? 'Akun admin ini sedang dinonaktifkan oleh Superadmin.' : 'Username/email atau password admin salah.' },
+      { ok: false, error: 'Email atau username admin tidak terdaftar.' },
       { status: 401 }
     );
   }
-
+  if (!found.is_active) {
+    return NextResponse.json(
+      { ok: false, error: 'Akun admin ini sedang dinonaktifkan oleh Superadmin.' },
+      { status: 403 }
+    );
+  }
   if (!found.email || !found.email.includes('@')) {
     return NextResponse.json({ ok: false, error: 'Email admin belum terdaftar. Hubungi Superadmin.' }, { status: 400 });
   }

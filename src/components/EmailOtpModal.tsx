@@ -207,7 +207,7 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
                 </div>
               )}
             </div>
-          ) : (
+          ) : deliveryStatus === 'simulation_mode' ? (
             <div className="pobo-subsurface p-3.5 text-xs space-y-1.5">
               <div className="flex items-center justify-between text-[var(--pobo-ink)] font-bold">
                 <span>Mode Simulasi Lokal</span>
@@ -233,8 +233,24 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
                 </button>
               )}
             </div>
-          )}
+          ) : null}
 
+          {!isSending && deliveryStatus === null && errorMessage ? (
+            <div className="bg-[var(--pobo-danger-soft)] border border-[var(--pobo-danger-border)] p-4 text-xs space-y-3">
+              <div className="flex items-start gap-2 text-[var(--pobo-danger)] font-bold">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
+                <span>{errorMessage}</span>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full min-h-[40px] border border-[var(--pobo-border-strong)] bg-[var(--pobo-bg)] text-[var(--pobo-ink)] font-bold text-xs uppercase tracking-wider cursor-pointer"
+              >
+                Gunakan Email Lain
+              </button>
+            </div>
+          ) : (
+          <>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="block pobo-mono text-[11px] uppercase tracking-wider font-semibold text-[var(--pobo-ink)] mb-1.5">
@@ -295,6 +311,8 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
               </span>
             </button>
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

@@ -28,7 +28,15 @@ import {
   INITIAL_EVENT,
 } from '@/data/initialData';
 import { COUNTRY_CONFIGS, isValidCountry } from '@/lib/i18n';
-import { isSeminarEvent, isTeamTournament } from '@/lib/capacity';
+import {
+  getAvailablePositions,
+  getPositionCounts,
+  isEventCompletelyFull,
+  isSeminarEvent,
+  isTeamTournament,
+  POSITION_LABEL,
+  serverCapacity,
+} from '@/lib/capacity';
 import { drawBalancedTeams, roundRobinMatches } from '@/lib/teamDraw';
 import { LoginModal, type RegistrationOrGooglePayload } from '@/components/LoginModal';
 import type { OtpLoginResult } from '@/components/MemberOtpAuth';
@@ -488,11 +496,22 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [isHydrated, refreshMember, refreshEvents, loadAdminRecap]);
 
-  // Keep everyone's view fresh (registrations, scores) without a reload.
+  // Keep everyone's view fresh (registrations, scores, newly added slots) without a reload.
   useEffect(() => {
     if (!isHydrated) return;
-    const t = setInterval(() => void refreshEvents(!isAdminLoggedIn), 20000);
-    return () => clearInterval(t);
+    const t = setInterval(() => void refreshEvents(!isAdminLoggedIn), 15000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshEvents(!isAdminLoggedIn);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+    };
   }, [isHydrated, isAdminLoggedIn, refreshEvents]);
 
   // Admin: save every changed event to MySQL (debounced). Deletions are handled directly in handleDeleteEvent.
@@ -509,7 +528,7 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
         else showToastRef.current('error', `Gagal menyimpan "${e.title}" ke database.`, 'Sinkron Gagal');
       }
       if (syncTimerRef.current === handle) syncTimerRef.current = null;
-    }, 700);
+    }, 250);
     syncTimerRef.current = handle;
   }, [state.eventsList, isAdminLoggedIn, isHydrated]);
 
@@ -579,20 +598,20 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (page: PageRoute) => {
       const targetPath =
         page === 'home'
-          ? `/${country}`
+          ? `/id`
           : page === 'archive'
-            ? `/${country}/archive`
+            ? `/id/user?tab=photos`
             : page === 'user'
-              ? `/${country}/user`
+              ? `/id/user`
               : page === 'admin'
                 ? '/admin'
-                : `/${country}/live`;
+                : `/id/live`;
       router.push(targetPath);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     },
-    [country, router]
+    [router]
   );
 
   const openEventDetail = useCallback(
@@ -687,12 +706,8 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (evt: MatchdayEvent, preferredPosition?: Position, opts?: { teamName?: string }) => {
       const latestEvt = state.eventsList.find(e => e.id === evt.id) || evt;
       const seminar = isSeminarEvent(latestEvt);
-      const totalQuota = seminar
-        ? latestEvt.maxParticipants || latestEvt.maxOutfield || 50
-        : (latestEvt.maxOutfield || 36) + (latestEvt.maxGk || 0);
-      const isWaitlist = isTeamTournament(latestEvt)
-        ? false
-        : (latestEvt.confirmed || []).length >= totalQuota;
+      const posCounts = getPositionCounts(latestEvt.confirmed || []);
+      const completelyFull = isEventCompletelyFull(latestEvt, posCounts);
 
       if (currentUserAccount) {
         if (isUserJoinedEvent(currentUserAccount, latestEvt)) {
@@ -706,6 +721,33 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
           openEventDetail(latestEvt.id, latestEvt.country);
           return;
         }
+        if (latestEvt.status !== 'open' || completelyFull) {
+          showToast(
+            'error',
+            lang === 'en'
+              ? `"${latestEvt.title}" is already full and cannot accept new registrations.`
+              : `Kuota "${latestEvt.title}" sudah penuh, tidak bisa bergabung.`,
+            lang === 'en' ? 'Quota Full' : 'Kuota Penuh'
+          );
+          return;
+        }
+        const avail = getAvailablePositions(latestEvt, posCounts);
+        const requestedPos = seminar ? 'FORWARD' : preferredPosition || currentUserAccount.position;
+        if (!seminar && preferredPosition && serverCapacity(latestEvt, posCounts, preferredPosition)) {
+          showToast(
+            'error',
+            lang === 'en'
+              ? `${POSITION_LABEL[preferredPosition]} quota is full. Please choose another available position.`
+              : `Kuota posisi ${POSITION_LABEL[preferredPosition]} sudah habis. Silakan pilih posisi lain yang masih tersedia.`,
+            lang === 'en' ? 'Position Full' : 'Kuota Posisi Habis'
+          );
+          return;
+        }
+        const safePos = seminar
+          ? 'FORWARD'
+          : avail.includes(requestedPos)
+            ? requestedPos
+            : avail[0] || requestedPos;
         if (isTeamTournament(latestEvt) && !opts?.teamName?.trim()) {
           setQuickModalInviteCode(null);
           setQuickModalEvent(latestEvt);
@@ -713,10 +755,21 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         setCheckoutModalEvent({
           event: latestEvt,
-          isWaitlist,
-          initialPosition: seminar ? 'FORWARD' : preferredPosition || currentUserAccount.position,
+          isWaitlist: false,
+          initialPosition: safePos,
           teamName: opts?.teamName?.trim(),
         });
+        return;
+      }
+
+      if (latestEvt.status !== 'open' || completelyFull) {
+        showToast(
+          'error',
+          lang === 'en'
+            ? `"${latestEvt.title}" is already full and cannot accept new registrations.`
+            : `Kuota "${latestEvt.title}" sudah penuh, tidak bisa bergabung.`,
+          lang === 'en' ? 'Quota Full' : 'Kuota Penuh'
+        );
         return;
       }
 
@@ -1477,8 +1530,20 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
         openEventDetail(latestEvt.id, latestEvt.country);
         return;
       }
-      const totalQuota = (latestEvt.maxOutfield || 36) + (latestEvt.maxGk || 0);
-      const isWaitlist = (latestEvt.confirmed || []).length >= totalQuota;
+      if (latestEvt.status !== 'open' || isEventCompletelyFull(latestEvt)) {
+        showToast(
+          'error',
+          lang === 'en'
+            ? `Account ready, but "${latestEvt.title}" is already full.`
+            : `Akun siap, namun kuota "${latestEvt.title}" sudah penuh dan tidak dapat mendaftar.`,
+          lang === 'en' ? 'Quota Full' : 'Kuota Penuh'
+        );
+        navigateToPage('user');
+        return;
+      }
+      const avail = getAvailablePositions(latestEvt);
+      const desired = chosenPos || account.position;
+      const safePos = isSeminarEvent(latestEvt) ? 'FORWARD' : avail.includes(desired) ? desired : avail[0] || desired;
       showToast(
         'success',
         isNewAccount
@@ -1492,8 +1557,8 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
       );
       setCheckoutModalEvent({
         event: latestEvt,
-        isWaitlist,
-        initialPosition: chosenPos || account.position,
+        isWaitlist: false,
+        initialPosition: safePos,
       });
       return;
     }
@@ -1527,7 +1592,12 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }).catch(() => null);
     const data = res ? await res.json().catch(() => null) : null;
     if (data?.needProfile) return 'new';
-    if (!data?.ok || !data.member) return 'error';
+    if (!data?.ok || !data.member) {
+      if (data?.error) {
+        showToast('error', data.error, 'Login Ditolak');
+      }
+      return 'error';
+    }
     const member = data.member as MemberState;
     applyMemberState(member);
     logActivity(member.account.name, member.account.wa, 'User Login (Email OTP)', 'auth', `Signed in via email ${member.account.email}`, member.account.email);
@@ -1836,7 +1906,8 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
             amount={checkoutModalEvent.event.price || 50000}
             eventId={checkoutModalEvent.event.id}
             eventTitle={checkoutModalEvent.event.title}
-            isWaitlist={checkoutModalEvent.isWaitlist}
+            event={checkoutModalEvent.event}
+            isWaitlist={false}
             country={checkoutModalEvent.event.country || country}
             lang={lang}
             initialPosition={checkoutModalEvent.initialPosition || currentUserAccount.position}

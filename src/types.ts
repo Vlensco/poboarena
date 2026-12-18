@@ -89,6 +89,10 @@ export interface MatchdayEvent {
   date: string;
   time: string;
   venue: string;
+  venueAddress?: string;
+  venueLat?: number;
+  venueLng?: number;
+  venueMapUrl?: string;
   price: number; // e.g. 50000
   description: string;
   imageUrl: string;
@@ -176,6 +180,7 @@ export interface TicketInfo {
   eventDate: string;
   eventTime: string;
   venue: string;
+  venueMapUrl?: string;
   position: Position;
   status: 'confirmed' | 'waiting' | 'cancelled';
   ticketCode: string;

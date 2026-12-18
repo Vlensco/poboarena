@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { usePoboApp } from '@/context/PoboContext';
-import { isFootballEvent, POSITION_LABEL, POSITIONS } from '@/lib/capacity';
+import { getTotalCapacity, isFootballEvent, POSITION_LABEL, POSITIONS } from '@/lib/capacity';
 import type { Position } from '@/types';
 import { AdminDetailModal, type AdminModalTarget } from './AdminDetailModal';
 import { Avatar, Card, EmptyState, Pill, Progress, money } from './ui';
@@ -13,14 +13,14 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
   const evt = state.currentEvent;
   const s = adminRecap?.summary.find(x => x.id === evt.id);
   const confirmed = evt.confirmed || [];
-  const capacity = (evt.maxOutfield || 0) + (evt.maxGk || 0);
+  const capacity = getTotalCapacity(evt);
   const count = (pos: Position) => confirmed.filter(p => p.position === pos).length;
   const regs = (adminRecap?.registrations || []).filter(r => r.eventId === evt.id && r.status !== 'cancelled');
   const evtPayments = (adminRecap?.payments || []).filter(p => p.eventId === evt.id);
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <button
           type="button"
           onClick={() =>
@@ -62,24 +62,6 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
 
         <button
           type="button"
-          onClick={() =>
-            setDetailTarget({
-              kind: 'kpi',
-              title: `Waiting List (${regs.filter(r => r.status === 'waiting').length})`,
-              subtitle: evt.title,
-              mode: 'registrations',
-              registrations: regs.filter(r => r.status === 'waiting'),
-            })
-          }
-          className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
-        >
-          <div className="text-xs font-medium text-zinc-500">Waiting list</div>
-          <div className="text-2xl font-bold text-zinc-900 tracking-tight mt-1">{(evt.waiting || []).length}</div>
-          <div className="text-[11px] text-[#ed3237] font-semibold mt-0.5">Lihat detail →</div>
-        </button>
-
-        <button
-          type="button"
           onClick={() => onGo('settings')}
           className="text-left bg-white border border-zinc-200 rounded-xl p-4 hover:border-zinc-400 transition cursor-pointer"
         >
@@ -102,7 +84,7 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
               payments: evtPayments,
             })
           }
-          className="col-span-2 lg:col-span-1 text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
+          className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500">Pendapatan</div>
           <div className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight mt-1 break-words">{money(Number(s?.revenue ?? 0), evt.currency)}</div>

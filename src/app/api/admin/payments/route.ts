@@ -23,13 +23,21 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'sync') {
-    const status = await settlePayment(orderId, false);
-    return NextResponse.json({ ok: true, status });
+    try {
+      const status = await settlePayment(orderId, false);
+      return NextResponse.json({ ok: true, status });
+    } catch (err) {
+      return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Gagal sinkronisasi pembayaran.' }, { status: 409 });
+    }
   }
 
   if (action === 'mark_paid') {
-    const status = await settlePayment(orderId, true);
-    return NextResponse.json({ ok: true, status });
+    try {
+      const status = await settlePayment(orderId, true);
+      return NextResponse.json({ ok: true, status });
+    } catch (err) {
+      return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : 'Gagal mengonfirmasi pembayaran.' }, { status: 409 });
+    }
   }
 
   if (action === 'mark_failed') {

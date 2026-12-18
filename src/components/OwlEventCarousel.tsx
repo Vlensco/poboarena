@@ -5,12 +5,14 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Users,
 } from 'lucide-react';
 import { CountryCode, LocaleLang, MatchdayEvent, UserAccount } from '../types';
 import { getAutoEventBannerUrl } from '../data/initialData';
-import { COUNTRY_CONFIGS, formatEventPrice, getCategoryLabel, getCopy } from '../lib/i18n';
-import { isSeminarEvent, isTeamTournament } from '../lib/capacity';
+import { formatEventPrice, getCategoryLabel, getCopy } from '../lib/i18n';
+import { buildGoogleMapsUrl } from '../lib/maps';
+import { isEventCompletelyFull, isSeminarEvent, isTeamTournament, getTotalCapacity } from '../lib/capacity';
 
 interface OwlEventCarouselProps {
   events: MatchdayEvent[];
@@ -32,7 +34,6 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
   onOpenEventDetail,
 }) => {
   const copy = getCopy(lang);
-  const countryCfg = COUNTRY_CONFIGS[country] || COUNTRY_CONFIGS.id;
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const touchStartX = useRef<number | null>(null);
@@ -106,7 +107,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
               <span className="w-2.5 h-1.5 bg-[#4b4b52] pobo-slash-bar inline-block" />
             </div>
             <div className="pobo-mono text-[11px] uppercase tracking-[0.25em] text-[#b4b4bc]">
-              {countryCfg.shortLabel} · {countryCfg.name[lang]} · {copy.carouselBadge}
+              POBO ARENA · {copy.carouselBadge}
             </div>
             <h1 className="pobo-display pobo-scoreboard-code font-bold uppercase text-white">
               {copy.carouselTitle}
@@ -179,11 +180,10 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
               const isSeminar = isSeminarEvent(evt);
               const isTournament = isTeamTournament(evt);
               const confirmedList = evt.confirmed || [];
-              const waitingList = evt.waiting || [];
               const maxTeams = evt.maxTeams || 4;
               const maxOutfield = evt.maxOutfield || (isSeminar ? 50 : 36);
               const maxGk = isSeminar ? 0 : (evt.maxGk ?? 4);
-              const totalQuota = isSeminar ? evt.maxParticipants || maxOutfield : maxOutfield + maxGk;
+              const totalQuota = getTotalCapacity(evt);
               const joinedCount = confirmedList.length;
               const teamsCount = (evt.registeredTeams || []).length;
               const outfieldCount = confirmedList.filter(p => p.position !== 'GK').length;
@@ -192,7 +192,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                 ? Math.min(100, Math.round((teamsCount / Math.max(1, maxTeams)) * 100))
                 : Math.min(100, Math.round((joinedCount / Math.max(1, totalQuota)) * 100));
               const filledSegments = quotaPct === 0 ? 0 : Math.max(1, Math.min(10, Math.round((quotaPct / 100) * 10)));
-              const isEventFull = isTournament ? teamsCount >= maxTeams : joinedCount >= totalQuota;
+              const isEventFull = isTournament ? teamsCount >= maxTeams : isEventCompletelyFull(evt);
               const joined = isMemberJoined(evt);
               const evtCountry = evt.country || country;
               const bannerImg = evt.imageUrl || getAutoEventBannerUrl(evt);
@@ -225,9 +225,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                           {evt.status === 'live'
                             ? copy.liveNow
                             : isEventFull
-                              ? isTournament
-                                ? copy.closedReg
-                                : copy.fullWaitlist
+                              ? copy.closedReg
                               : quotaPct >= 80
                                 ? copy.almostFull
                                 : copy.availableStatus}
@@ -261,29 +259,27 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                         </div>
 
                         <div className="flex items-center gap-2.5 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={e => {
-                              e.stopPropagation();
-                              onSelectEventPopup(evt);
-                            }}
-                            className="h-11 px-5 bg-[#d12328] hover:bg-[#b51c20] text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer"
-                          >
-                            <span>
-                              {joined
-                                ? isSeminar
-                                  ? copy.ctaMyTicket
-                                  : copy.ctaViewSquad
-                                : isTournament
-                                  ? isEventFull
-                                    ? copy.joinByInviteCta
-                                    : copy.registerTeamCta
-                                  : isEventFull
-                                    ? copy.ctaWaitlistShort
+                          {(!isEventFull || joined) && (
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                onSelectEventPopup(evt);
+                              }}
+                              className="h-11 px-5 bg-[#d12328] hover:bg-[#b51c20] text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer"
+                            >
+                              <span>
+                                {joined
+                                  ? isSeminar
+                                    ? copy.ctaMyTicket
+                                    : copy.ctaViewSquad
+                                  : isTournament
+                                    ? copy.registerTeamCta
                                     : copy.buyTicket}
-                            </span>
-                            <ArrowRight className="w-4 h-4 text-white" strokeWidth={1.75} />
-                          </button>
+                              </span>
+                              <ArrowRight className="w-4 h-4 text-white" strokeWidth={1.75} />
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -363,12 +359,6 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                             );
                           })}
                         </div>
-
-                        {waitingList.length > 0 && (
-                          <p className="pobo-mono text-[10px] uppercase tracking-[0.15em] text-[#8e909c]">
-                            {waitingList.length} {copy.waitlistPlayers}
-                          </p>
-                        )}
                       </div>
                     </div>
 
@@ -395,7 +385,21 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                           {lang === 'en' ? 'ARENA / VENUE' : 'LOKASI ARENA'}
                         </dt>
                         <dd className="text-xs sm:text-sm font-bold text-white mt-0.5 truncate">
-                          {evt.venue}
+                          {buildGoogleMapsUrl(evt) ? (
+                            <a
+                              href={buildGoogleMapsUrl(evt)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 hover:text-[#ed3237] transition-colors max-w-full"
+                              title="Buka lokasi di Google Maps"
+                            >
+                              <span className="truncate">{evt.venue}</span>
+                              <ExternalLink className="w-3 h-3 shrink-0 text-[#ed3237]" strokeWidth={2} />
+                            </a>
+                          ) : (
+                            evt.venue
+                          )}
                         </dd>
                       </div>
                       <div className="px-5 py-3.5">

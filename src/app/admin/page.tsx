@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, Mail, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, KeyRound, Lock, Mail, ShieldAlert } from 'lucide-react';
 import { AdminPage } from '@/views/AdminPage';
 import { usePoboApp } from '@/context/PoboContext';
 import { PoboLogo } from '@/components/PoboLogo';
@@ -17,10 +17,8 @@ export default function AdminRoutePage() {
     showToast,
   } = usePoboApp();
 
-  const [step, setStep] = useState<'credentials' | 'otp'>('credentials');
+  const [step, setStep] = useState<'email' | 'otp'>('email');
   const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [adminId, setAdminId] = useState<number | null>(null);
   const [maskedEmail, setMaskedEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
@@ -43,7 +41,6 @@ export default function AdminRoutePage() {
           body: JSON.stringify({
             action,
             identifier: identifier.trim(),
-            password,
           }),
         });
         const data = (await res.json().catch(() => null)) as {
@@ -58,7 +55,7 @@ export default function AdminRoutePage() {
         } | null;
 
         if (!res.ok || !data?.ok) {
-          setErrorMsg(data?.error || 'Kredensial admin tidak valid.');
+          setErrorMsg(data?.error || 'Akun admin tidak ditemukan.');
           return;
         }
         if (data.admin && data.profile) {
@@ -83,7 +80,7 @@ export default function AdminRoutePage() {
       }
     };
 
-    const onSubmitCredentials = async (e: React.FormEvent) => {
+    const onSubmitIdentifier = async (e: React.FormEvent) => {
       e.preventDefault();
       await requestOtp('login');
     };
@@ -143,77 +140,45 @@ export default function AdminRoutePage() {
           <div className="p-6 sm:p-7 space-y-5">
             <div className="space-y-1.5">
               <h1 className="pobo-display text-2xl font-bold uppercase text-[var(--pobo-ink)] flex items-center gap-2">
-                {step === 'credentials' ? (
-                  <Lock className="w-4 h-4 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
+                {step === 'email' ? (
+                  <Mail className="w-4 h-4 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
                 ) : (
                   <KeyRound className="w-4 h-4 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
                 )}
-                <span>{step === 'credentials' ? 'Masuk Panel Admin' : 'Verifikasi OTP Admin'}</span>
+                <span>{step === 'email' ? 'Masuk Panel Admin' : 'Verifikasi OTP Admin'}</span>
               </h1>
               <p className="text-xs text-[var(--pobo-ink-muted)]">
-                {step === 'credentials'
-                  ? 'Masuk menggunakan username atau email admin + password. Kode OTP keamanan akan dikirim ke email admin.'
+                {step === 'email'
+                  ? 'Masuk khusus Superadmin / Admin cukup dengan kode OTP 6 digit ke email terdaftar (tanpa password).'
                   : `Masukkan kode OTP 6 digit yang telah dikirim ke ${maskedEmail || 'email admin kamu'}.`}
               </p>
             </div>
 
-            {step === 'credentials' ? (
-              <form onSubmit={onSubmitCredentials} className="space-y-4">
+            {step === 'email' ? (
+              <form onSubmit={onSubmitIdentifier} className="space-y-4">
                 <div>
                   <label htmlFor="admin-user" className="block pobo-mono text-[11px] uppercase tracking-wider font-semibold text-[var(--pobo-ink)] mb-1">
-                    Username atau Email
+                    Email atau Username Admin
                   </label>
                   <input
                     id="admin-user"
                     type="text"
-                    autoComplete="username"
+                    inputMode="email"
+                    autoComplete="email"
                     value={identifier}
                     onChange={e => {
                       setIdentifier(e.target.value);
                       setErrorMsg(null);
                     }}
                     required
-                    placeholder="Masukkan username atau email admin"
+                    placeholder="admin@email.com atau username"
                     className="w-full pobo-input p-3 text-xs"
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="admin-pass" className="block pobo-mono text-[11px] uppercase tracking-wider font-semibold text-[var(--pobo-ink)] mb-1">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="admin-pass"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={e => {
-                        setPassword(e.target.value);
-                        setErrorMsg(null);
-                      }}
-                      required
-                      placeholder="Masukkan password"
-                      className="w-full pobo-input p-3 pr-10 text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                      className="absolute right-3 top-3 text-[var(--pobo-ink-muted)] hover:text-[var(--pobo-ink)] cursor-pointer"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="w-4 h-4" strokeWidth={1.75} />
-                      ) : (
-                        <Eye className="w-4 h-4" strokeWidth={1.75} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
                 {errorMsg && (
                   <p className="text-xs text-[var(--pobo-danger)] font-semibold flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)] shrink-0" strokeWidth={1.75} /> {errorMsg}
+                    <ShieldAlert className="w-3.5 h-3.5 text-[var(--pobo-danger)] shrink-0" strokeWidth={1.75} /> {errorMsg}
                   </p>
                 )}
 
@@ -223,7 +188,7 @@ export default function AdminRoutePage() {
                   className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  {busy ? 'Memeriksa & Mengirim OTP…' : 'Lanjut & Kirim OTP Email'}
+                  {busy ? 'Mengirim OTP…' : 'Kirim Kode OTP'}
                 </button>
               </form>
             ) : (
@@ -257,7 +222,7 @@ export default function AdminRoutePage() {
 
                 {errorMsg && (
                   <p className="text-xs text-[var(--pobo-danger)] font-semibold flex items-center gap-1.5">
-                    <ShieldAlert className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)] shrink-0" strokeWidth={1.75} /> {errorMsg}
+                    <ShieldAlert className="w-3.5 h-3.5 text-[var(--pobo-danger)] shrink-0" strokeWidth={1.75} /> {errorMsg}
                   </p>
                 )}
 
@@ -275,7 +240,7 @@ export default function AdminRoutePage() {
                     type="button"
                     disabled={busy}
                     onClick={() => {
-                      setStep('credentials');
+                      setStep('email');
                       setOtpCode('');
                       setErrorMsg(null);
                     }}

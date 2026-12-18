@@ -34,10 +34,16 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(targetUrl);
   }
 
-  // Already has supported country prefix (/id, /sg, /my)
-  const firstSegment = pathname.split('/').filter(Boolean)[0]?.toLowerCase();
-  if (firstSegment && SUPPORTED_COUNTRIES.includes(firstSegment)) {
+  // Canonical prefix is /id; redirect legacy /sg or /my URLs smoothly to /id
+  const segments = pathname.split('/').filter(Boolean);
+  const firstSegment = segments[0]?.toLowerCase();
+  if (firstSegment === 'id') {
     return NextResponse.next();
+  }
+  if (firstSegment && SUPPORTED_COUNTRIES.includes(firstSegment)) {
+    const rest = segments.slice(1).join('/');
+    const normalizedUrl = new URL(`/id${rest ? `/${rest}` : ''}${request.nextUrl.search}`, request.url);
+    return NextResponse.redirect(normalizedUrl);
   }
 
   // Redirect legacy unprefixed paths (/archive, /user, /live, /events/...) to default /id

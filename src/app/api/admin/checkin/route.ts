@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { db } from '@/lib/db';
 import { getAdminSession } from '@/lib/adminAuth';
+import { extractTicketCode } from '@/lib/capacity';
 import { unauthorized } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -11,9 +12,11 @@ export async function POST(req: NextRequest) {
   const admin = await getAdminSession(req);
   if (!admin) return unauthorized();
   const body = (await req.json().catch(() => ({}))) as { code?: string; eventId?: string };
-  const code = String(body.code || '').trim().toUpperCase();
+  const code = extractTicketCode(String(body.code || ''));
   const eventId = String(body.eventId || '');
-  if (!code) return NextResponse.json({ ok: false, result: 'invalid', message: 'Kode kosong' }, { status: 400 });
+  if (!code) {
+    return NextResponse.json({ ok: false, result: 'invalid', message: 'Kode tiket kosong.' }, { status: 400 });
+  }
 
   const pool = await db();
   // Single atomic update: only the first scan of a valid, confirmed ticket for an open/live event can succeed.
@@ -48,30 +51,51 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       result: 'success',
-      message: 'Check-in berhasil — QR Code otomatis nonaktif (EXPIRED).',
+      code,
+      message: 'Check-in berhasil! Peserta diizinkan masuk dan QR otomatis dinonaktifkan.',
       member,
     });
   }
-  if (!r) return NextResponse.json({ ok: false, result: 'invalid', message: 'QR tidak dikenal / tiket tidak valid' });
+  if (!r) {
+    return NextResponse.json({
+      ok: false,
+      result: 'invalid',
+      code,
+      message: `QR tidak dikenal! Kode "${code}" tidak terdaftar di sistem.`,
+    });
+  }
   if (eventId && r.event_id !== eventId) {
-    return NextResponse.json({ ok: false, result: 'wrong_event', message: `Tiket ini untuk event lain: ${r.title}`, member });
+    return NextResponse.json({
+      ok: false,
+      result: 'wrong_event',
+      code,
+      message: `Salah Event! Tiket ini milik event lain: "${r.title}".`,
+      member,
+    });
   }
   if (r.event_status === 'completed' || r.event_status === 'closed') {
     return NextResponse.json({
       ok: false,
       result: 'expired',
-      message: `QR EXPIRED — Event "${r.title}" sudah ditutup / selesai.`,
+      code,
+      message: `Event Sudah Ditutup / Selesai — QR untuk "${r.title}" tidak berlaku lagi.`,
       member,
     });
   }
   if (r.checked_in_at) {
     return NextResponse.json({
-      ok: false, result: 'already', member,
-      message: `QR EXPIRED / INVALID — Sudah check-in ${String(r.checked_in_at).slice(0, 16)} oleh ${r.checked_in_by}`,
+      ok: false,
+      result: 'already',
+      code,
+      member,
+      message: `QR Sudah Pernah Di-scan! Check-in tercatat ${String(r.checked_in_at).slice(0, 16)} oleh ${r.checked_in_by || 'admin'}.`,
     });
   }
   return NextResponse.json({
-    ok: false, result: 'not_eligible', member,
-    message: r.status === 'waiting' ? 'Masih di Waiting List, belum dapat slot' : 'Pendaftaran dibatalkan',
+    ok: false,
+    result: 'not_eligible',
+    code,
+    member,
+    message: r.status === 'waiting' ? 'Tiket tidak aktif (antrean lama).' : 'Pendaftaran tiket ini telah dibatalkan.',
   });
 }

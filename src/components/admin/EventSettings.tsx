@@ -3,12 +3,14 @@
 import React, { useRef, useState } from 'react';
 import { ImagePlus, RotateCcw, Trash2 } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
-import { COUNTRY_CONFIGS, SUPPORTED_COUNTRIES } from '@/lib/i18n';
+import { COUNTRY_CONFIGS } from '@/lib/i18n';
 import { getEventFormat, POSITION_LABEL, POSITIONS } from '@/lib/capacity';
 import { formatDisplayEventDate, parseTimeRange, toIsoDateInput } from '@/lib/eventDate';
+import { buildGoogleMapsUrl } from '@/lib/maps';
 import { getAutoEventBannerUrl } from '@/data/initialData';
-import type { CountryCode, EventCategory, EventFormat, MatchdayEvent, Position } from '@/types';
+import type { EventCategory, EventFormat, MatchdayEvent, Position } from '@/types';
 import { resizeImage } from './EventPhotos';
+import { VenueMapPicker } from './VenueMapPicker';
 import { Button, Card, Field, SectionHeader, inputCls, money } from './ui';
 
 const DEFAULT_QUOTA: Record<Position, number> = { GK: 4, BACK: 12, MIDFIELD: 12, FORWARD: 12 };
@@ -36,13 +38,16 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
   const initialTimes = parseTimeRange(base.time);
   const [f, setF] = useState({
     title: base.title,
-    country: (base.country || 'id') as CountryCode,
     category: (base.category || 'football') as EventCategory,
     eventFormat: getEventFormat(base),
     dateIso: toIsoDateInput(base.date) || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     timeStart: initialTimes.start,
     timeEnd: initialTimes.end,
     venue: base.venue,
+    venueAddress: base.venueAddress || '',
+    venueLat: base.venueLat,
+    venueLng: base.venueLng,
+    venueMapUrl: base.venueMapUrl || '',
     price: String(base.price),
     status: base.status,
     description: base.description,
@@ -97,8 +102,8 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
   const teamsNum = Math.min(8, Math.max(2, Number(f.maxTeams) || 4));
   const quotaTotal = POSITIONS.reduce((s, p) => s + (Number(quota[p]) || 0), 0);
 
-  const formattedDate = formatDisplayEventDate(f.dateIso, f.country);
-  const formattedTime = `${f.timeStart || '19:00'} - ${f.timeEnd || '21:00'} ${COUNTRY_CONFIGS[f.country].timezone}`;
+  const formattedDate = formatDisplayEventDate(f.dateIso, 'id');
+  const formattedTime = `${f.timeStart || '19:00'} - ${f.timeEnd || '21:00'} ${COUNTRY_CONFIGS.id.timezone}`;
   const previewBanner =
     f.imageUrl.trim() || getAutoEventBannerUrl({ category: f.category, title: f.title, time: formattedTime, venue: f.venue });
 
@@ -132,13 +137,25 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
     const next: MatchdayEvent = {
       ...base,
       title: f.title.trim(),
-      country: f.country,
-      currency: COUNTRY_CONFIGS[f.country].currency as MatchdayEvent['currency'],
+      country: 'id',
+      currency: 'IDR',
       category: f.category,
       eventFormat: format,
       date: formattedDate,
       time: formattedTime,
       venue: f.venue.trim(),
+      venueAddress: f.venueAddress.trim() || undefined,
+      venueLat: f.venueLat,
+      venueLng: f.venueLng,
+      venueMapUrl:
+        f.venueMapUrl.trim() ||
+        buildGoogleMapsUrl({
+          venue: f.venue.trim(),
+          venueAddress: f.venueAddress.trim(),
+          venueLat: f.venueLat,
+          venueLng: f.venueLng,
+        }) ||
+        undefined,
       price: Math.max(0, Number(f.price) || 0),
       status: f.status as MatchdayEvent['status'],
       description: f.description,
@@ -193,7 +210,7 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
         <Field label="Judul event">
           <input value={f.title} onChange={set('title')} className={inputCls} placeholder="Sunday Matchday #13" required />
         </Field>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid sm:grid-cols-3 gap-4">
           <Field label="Kategori">
             <select value={f.category} onChange={handleCategoryChange} className={inputCls}>
               <option value="football">Football matchday</option>
@@ -211,11 +228,6 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
             >
               <option value="fun_match">Matchday / Turnamen (Acak Tim)</option>
               <option value="seminar">Seminar / Workshop / Coaching (QR Absensi)</option>
-            </select>
-          </Field>
-          <Field label="Negara">
-            <select value={f.country} onChange={set('country')} className={inputCls}>
-              {SUPPORTED_COUNTRIES.map(c => <option key={c} value={c}>{COUNTRY_CONFIGS[c].name.id} ({COUNTRY_CONFIGS[c].currency})</option>)}
             </select>
           </Field>
           <Field label="Status">
@@ -238,13 +250,31 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
             <input type="time" value={f.timeEnd} onChange={set('timeEnd')} className={inputCls} required />
           </Field>
           <Field
-            label={`Harga per peserta (${COUNTRY_CONFIGS[f.country].currency})`}
-            hint={`Tampil: ${money(Math.max(0, Number(f.price) || 0), COUNTRY_CONFIGS[f.country].currency)} / peserta`}
+            label="Harga per peserta (IDR)"
+            hint={`Tampil: ${money(Math.max(0, Number(f.price) || 0), 'IDR')} / peserta`}
           >
             <input type="number" min={0} value={f.price} onChange={set('price')} className={inputCls} />
           </Field>
         </div>
-        <Field label="Lokasi"><input value={f.venue} onChange={set('venue')} className={inputCls} placeholder="POBO Mini Soccer Arena, Batam" required /></Field>
+        <VenueMapPicker
+          value={{
+            venue: f.venue,
+            venueAddress: f.venueAddress,
+            venueLat: f.venueLat,
+            venueLng: f.venueLng,
+            venueMapUrl: f.venueMapUrl,
+          }}
+          onChange={loc =>
+            setF(prev => ({
+              ...prev,
+              venue: loc.venue,
+              venueAddress: loc.venueAddress,
+              venueLat: loc.venueLat,
+              venueLng: loc.venueLng,
+              venueMapUrl: loc.venueMapUrl,
+            }))
+          }
+        />
         <Field label="Deskripsi"><textarea value={f.description} onChange={set('description')} rows={3} className={`${inputCls} py-2`} /></Field>
 
         {/* Banner Upload with automatic WebP conversion */}
@@ -300,8 +330,8 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
           title={format === 'fun_match' ? 'Kuota tim & slot per posisi (Acak Tim)' : 'Kuota peserta (Seminar / Workshop)'}
           subtitle={
             format === 'fun_match'
-              ? `Total ${quotaTotal} slot untuk ${teamsNum} tim (berlaku untuk Fun Match maupun Turnamen). Posisi yang penuh otomatis masuk waiting list.`
-              : 'Peserta mendaftar tanpa posisi dan tanpa acak tim. Check-in di venue tetap memakai QR Code.'
+              ? `Total ${quotaTotal} slot untuk ${teamsNum} tim (berlaku untuk Fun Match maupun Turnamen). Jika kuota posisi atau seluruh slot penuh, peserta tidak dapat bergabung — dan jika slot ditambah, event otomatis muncul kembali di member.`
+              : 'Peserta mendaftar tanpa posisi dan tanpa acak tim. Check-in di venue tetap memakai QR Code. Jika kuota penuh, pendaftaran otomatis tertutup hingga slot ditambah.'
           }
         />
 

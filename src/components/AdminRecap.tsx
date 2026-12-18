@@ -11,6 +11,8 @@ import {
 } from '../lib/adminExport';
 import { AdminTableSkeleton } from './PoboSkeleton';
 import { AdminDetailModal, type AdminModalTarget } from './admin/AdminDetailModal';
+import { AdminFilterDropdown, type ActiveFilterChip } from './admin/AdminFilterDropdown';
+import { inputCls } from './admin/ui';
 
 const money = (n: number, cur = 'IDR') =>
   `${cur === 'IDR' ? 'Rp' : cur} ${Number(n || 0).toLocaleString('id-ID')}`;
@@ -31,10 +33,50 @@ export const AdminRecap: React.FC = () => {
   const [payStatusFilter, setPayStatusFilter] = useState<'all' | 'PAID' | 'PENDING' | 'FAILED'>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftEvent, setDraftEvent] = useState('all');
+  const [draftStatus, setDraftStatus] = useState('all');
+  const [draftPayStatus, setDraftPayStatus] = useState<'all' | 'PAID' | 'PENDING' | 'FAILED'>('all');
+  const [draftFrom, setDraftFrom] = useState('');
+  const [draftTo, setDraftTo] = useState('');
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'registrations' | 'payments'>('registrations');
   const [exportingPdf, setExportingPdf] = useState(false);
   const [detailTarget, setDetailTarget] = useState<AdminModalTarget | null>(null);
+
+  const handleToggleFilter = (open: boolean) => {
+    if (open) {
+      setDraftEvent(eventFilter);
+      setDraftStatus(statusFilter);
+      setDraftPayStatus(payStatusFilter);
+      setDraftFrom(dateFrom);
+      setDraftTo(dateTo);
+    }
+    setFilterOpen(open);
+  };
+
+  const applyDraftFilters = () => {
+    setEventFilter(draftEvent);
+    setStatusFilter(draftStatus);
+    setPayStatusFilter(draftPayStatus);
+    setDateFrom(draftFrom);
+    setDateTo(draftTo);
+    setFilterOpen(false);
+  };
+
+  const resetFilters = () => {
+    setEventFilter('all');
+    setStatusFilter('all');
+    setPayStatusFilter('all');
+    setDateFrom('');
+    setDateTo('');
+    setDraftEvent('all');
+    setDraftStatus('all');
+    setDraftPayStatus('all');
+    setDraftFrom('');
+    setDraftTo('');
+    setFilterOpen(false);
+  };
 
   useEffect(() => {
     void loadAdminRecap();
@@ -325,8 +367,8 @@ export const AdminRecap: React.FC = () => {
         </table>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-end gap-2.5">
+      {/* Filters: Compact Tabs + Dropdown Filter (with Save) + Search */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="flex border border-[var(--pobo-border)]" role="tablist">
           {(['registrations', 'payments'] as const).map(v => (
             <button
@@ -342,67 +384,101 @@ export const AdminRecap: React.FC = () => {
           ))}
         </div>
 
-        <select
-          aria-label="Filter event"
-          value={eventFilter}
-          onChange={e => setEventFilter(e.target.value)}
-          className="min-h-[40px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs"
+        <AdminFilterDropdown
+          open={filterOpen}
+          onOpenChange={handleToggleFilter}
+          title="Filter Rekap"
+          activeCount={
+            (eventFilter !== 'all' ? 1 : 0) +
+            (view === 'registrations' ? (statusFilter !== 'all' ? 1 : 0) : payStatusFilter !== 'all' ? 1 : 0) +
+            (dateFrom || dateTo ? 1 : 0)
+          }
+          chips={[
+            ...(eventFilter !== 'all'
+              ? [{
+                  label: `Event: ${adminRecap.summary.find(s => s.id === eventFilter)?.title || eventFilter}`,
+                  onRemove: () => setEventFilter('all'),
+                }]
+              : []),
+            ...(view === 'registrations' && statusFilter !== 'all'
+              ? [{ label: `Status: ${statusFilter}`, onRemove: () => setStatusFilter('all') }]
+              : []),
+            ...(view === 'payments' && payStatusFilter !== 'all'
+              ? [{ label: `Bayar: ${payStatusFilter}`, onRemove: () => setPayStatusFilter('all') }]
+              : []),
+            ...(dateFrom || dateTo
+              ? [{ label: `Tgl: ${dateFrom || 'Awal'} – ${dateTo || 'Sekarang'}`, onRemove: () => { setDateFrom(''); setDateTo(''); } }]
+              : []),
+          ] as ActiveFilterChip[]}
+          onSave={applyDraftFilters}
+          onReset={resetFilters}
         >
-          <option value="all">Semua event</option>
-          {adminRecap.summary.map(s => (
-            <option key={s.id} value={s.id}>{s.title}</option>
-          ))}
-        </select>
+          <div>
+            <label htmlFor="recap-evt" className="block text-[11px] font-medium text-zinc-500 mb-1">Event</label>
+            <select
+              id="recap-evt"
+              value={draftEvent}
+              onChange={e => setDraftEvent(e.target.value)}
+              className={inputCls}
+            >
+              <option value="all">Semua event</option>
+              {adminRecap.summary.map(s => (
+                <option key={s.id} value={s.id}>{s.title}</option>
+              ))}
+            </select>
+          </div>
 
-        {view === 'registrations' ? (
-          <select
-            aria-label="Filter status peserta"
-            value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
-            className="min-h-[40px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs"
-          >
-            <option value="all">Semua status</option>
-            <option value="confirmed">Terkonfirmasi</option>
-            <option value="waiting">Waiting list</option>
-            <option value="cancelled">Dibatalkan</option>
-            <option value="checked_in">Sudah check-in</option>
-            <option value="not_checked_in">Belum check-in</option>
-          </select>
-        ) : (
-          <select
-            aria-label="Filter status pembayaran"
-            value={payStatusFilter}
-            onChange={e => setPayStatusFilter(e.target.value as typeof payStatusFilter)}
-            className="min-h-[40px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs"
-          >
-            <option value="all">Semua bayar</option>
-            <option value="PAID">Sukses (PAID)</option>
-            <option value="PENDING">Idle / Menunggu</option>
-            <option value="FAILED">Gagal / Batal</option>
-          </select>
-        )}
+          {view === 'registrations' ? (
+            <div>
+              <label htmlFor="recap-st" className="block text-[11px] font-medium text-zinc-500 mb-1">Status Peserta</label>
+              <select
+                id="recap-st"
+                value={draftStatus}
+                onChange={e => setDraftStatus(e.target.value)}
+                className={inputCls}
+              >
+                <option value="all">Semua status</option>
+                <option value="confirmed">Terkonfirmasi</option>
+                <option value="cancelled">Dibatalkan</option>
+                <option value="checked_in">Sudah check-in</option>
+                <option value="not_checked_in">Belum check-in</option>
+              </select>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="recap-pay" className="block text-[11px] font-medium text-zinc-500 mb-1">Status Pembayaran</label>
+              <select
+                id="recap-pay"
+                value={draftPayStatus}
+                onChange={e => setDraftPayStatus(e.target.value as typeof payStatusFilter)}
+                className={inputCls}
+              >
+                <option value="all">Semua bayar</option>
+                <option value="PAID">Sukses (PAID)</option>
+                <option value="PENDING">Idle / Menunggu</option>
+                <option value="FAILED">Gagal / Batal</option>
+              </select>
+            </div>
+          )}
 
-        <input
-          type="date"
-          aria-label="Dari tanggal"
-          value={dateFrom}
-          onChange={e => setDateFrom(e.target.value)}
-          className="min-h-[40px] px-2.5 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs"
-        />
-        <input
-          type="date"
-          aria-label="Sampai tanggal"
-          value={dateTo}
-          onChange={e => setDateTo(e.target.value)}
-          className="min-h-[40px] px-2.5 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs"
-        />
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label htmlFor="recap-from" className="block text-[11px] font-medium text-zinc-500 mb-1">Dari Tanggal</label>
+              <input id="recap-from" type="date" value={draftFrom} onChange={e => setDraftFrom(e.target.value)} className={inputCls} />
+            </div>
+            <div>
+              <label htmlFor="recap-to" className="block text-[11px] font-medium text-zinc-500 mb-1">Sampai Tanggal</label>
+              <input id="recap-to" type="date" value={draftTo} onChange={e => setDraftTo(e.target.value)} className={inputCls} />
+            </div>
+          </div>
+        </AdminFilterDropdown>
 
         <input
           aria-label="Cari rekap"
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="Cari nama, email, WA, kode tiket, order…"
-          className="flex-1 min-w-[200px] min-h-[40px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs"
+          className="flex-1 min-w-[200px] min-h-[40px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-xs rounded-lg"
         />
       </div>
 

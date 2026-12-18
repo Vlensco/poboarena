@@ -2,7 +2,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { db } from '@/lib/db';
 import { newTeamInviteCode, newTicketCode } from '@/lib/session';
 import { getMidtransConfigSummary } from '@/lib/midtrans';
-import { isTeamTournament, serverCapacity } from '@/lib/capacity';
+import { isEventCompletelyFull, isSeminarEvent, isTeamTournament, POSITION_LABEL, serverCapacity } from '@/lib/capacity';
 import { computePlayerStats, DEFAULT_POINTS } from '@/lib/points';
 import { createEmptyTeams } from '@/data/initialData';
 import { ALL_TEAM_KEYS, type EventTeamInfo, type LeaderboardRow, type MatchdayEvent, type MemberState, type Player, type PointsConfig, type Position, type TeamKey, type TicketInfo, type UserAccount } from '@/types';
@@ -192,7 +192,13 @@ async function ensureRegistration(
     const counts: Record<Position, number> = { GK: 0, BACK: 0, MIDFIELD: 0, FORWARD: 0 };
     for (const r of rows) counts[r.position as Position] = Number(r.n);
     const full = serverCapacity(evt, counts, pay.position);
-    status = full ? 'waiting' : 'confirmed';
+    if (full) {
+      if (isSeminarEvent(evt) || isEventCompletelyFull(evt, counts)) {
+        throw new Error('Kuota event ini sudah penuh. Pendaftaran tidak dapat dilanjutkan.');
+      }
+      throw new Error(`Kuota posisi ${POSITION_LABEL[pay.position]} sudah penuh. Silakan pilih posisi lain yang masih tersedia.`);
+    }
+    status = 'confirmed';
   }
 
   if (existing[0]) {
@@ -287,7 +293,7 @@ export async function getMemberState(memberId: number): Promise<MemberState | nu
 
   const [tRows] = await pool.query<RowDataPacket[]>(
     `SELECT r.id, r.event_id, r.team_id, r.position, r.status, r.ticket_code, r.order_id, r.checked_in_at,
-            e.title, e.event_date, e.event_time, e.venue,
+            e.title, e.event_date, e.event_time, e.venue, e.data AS event_data,
             et.name AS team_name, et.invite_code AS team_invite_code, et.captain_member_id, et.status AS team_status
      FROM registrations r JOIN events e ON e.id = r.event_id
      LEFT JOIN event_teams et ON et.id = r.team_id
@@ -298,23 +304,33 @@ export async function getMemberState(memberId: number): Promise<MemberState | nu
     "SELECT order_id FROM payments WHERE member_id=? AND status='PENDING'",
     [memberId]
   );
-  const tickets: TicketInfo[] = tRows.map(t => ({
-    registrationId: t.id,
-    eventId: t.event_id,
-    eventTitle: t.title,
-    eventDate: t.event_date,
-    eventTime: t.event_time,
-    venue: t.venue,
-    position: t.position,
-    status: t.status,
-    ticketCode: t.ticket_code,
-    orderId: t.order_id,
-    checkedInAt: t.checked_in_at,
-    teamId: t.team_id ?? null,
-    teamName: t.team_name ?? null,
-    teamInviteCode: t.team_status === 'paid' ? t.team_invite_code : null,
-    isTeamCaptain: t.captain_member_id ? Number(t.captain_member_id) === memberId : false,
-  }));
+  const tickets: TicketInfo[] = tRows.map(t => {
+    let venueMapUrl: string | undefined;
+    try {
+      const ed = (typeof t.event_data === 'string' ? JSON.parse(t.event_data) : t.event_data) as MatchdayEvent | null;
+      venueMapUrl = ed?.venueMapUrl;
+    } catch {
+      venueMapUrl = undefined;
+    }
+    return {
+      registrationId: t.id,
+      eventId: t.event_id,
+      eventTitle: t.title,
+      eventDate: t.event_date,
+      eventTime: t.event_time,
+      venue: t.venue,
+      venueMapUrl,
+      position: t.position,
+      status: t.status,
+      ticketCode: t.ticket_code,
+      orderId: t.order_id,
+      checkedInAt: t.checked_in_at,
+      teamId: t.team_id ?? null,
+      teamName: t.team_name ?? null,
+      teamInviteCode: t.team_status === 'paid' ? t.team_invite_code : null,
+      isTeamCaptain: t.captain_member_id ? Number(t.captain_member_id) === memberId : false,
+    };
+  });
   const joined = tickets.filter(t => t.status !== 'cancelled').map(t => t.eventId);
   const stats = (await getLeaderboard()).find(r => r.memberId === memberId) ?? null;
   return { account: memberToAccount(mRows[0], joined), tickets, pendingOrders: stillPending.map(p => p.order_id), stats };

@@ -20,8 +20,18 @@ import {
 } from 'lucide-react';
 import { ALL_TEAM_KEYS, LocaleLang, MatchdayEvent, Team, TeamKey, TicketInfo, UserAccount } from '../types';
 import { createEmptyTeams, getAutoEventBannerUrl } from '../data/initialData';
-import { isSeminarEvent, isTeamTournament } from '../lib/capacity';
+import {
+  getPositionCounts,
+  getTotalCapacity,
+  isEventCompletelyFull,
+  isSeminarEvent,
+  isTeamTournament,
+  POSITION_LABEL,
+  POSITIONS,
+} from '../lib/capacity';
 import { formatEventPrice, getCategoryLabel, getCopy } from '../lib/i18n';
+import { buildGoogleMapsEmbedUrl, buildGoogleMapsUrl } from '../lib/maps';
+import { usePoboApp } from '../context/PoboContext';
 import { AvatarWithLightbox } from './AvatarLightbox';
 import { ScrollReveal } from './ScrollAnimations';
 
@@ -77,6 +87,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   onJoinEvent,
   onNotify,
 }) => {
+  const { navigateToPage } = usePoboApp();
   const copy = getCopy(lang);
   const evtCountry = event.country || 'id';
   const isNonFootball = isSeminarEvent(event);
@@ -94,6 +105,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
   const waiting = event.waiting || [];
   const matches = event.matches || [];
   const fullTeams = { ...createEmptyTeams(), ...(event.teams || {}) };
+  const hasTeamsAssigned = ALL_TEAM_KEYS.some(
+    k => Boolean(fullTeams[k]?.gk) || (fullTeams[k]?.outfield?.length || 0) > 0
+  );
   const gallery =
     event.galleryUrls && event.galleryUrls.length > 0
       ? event.galleryUrls
@@ -101,11 +115,12 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
   const maxTeams = event.maxTeams ?? 4;
   const teamsCount = (event.registeredTeams || []).length;
-  const gkCount = confirmed.filter(p => p.position === 'GK').length;
+  const posCounts = getPositionCounts(confirmed);
+  const gkCount = posCounts.GK;
   const outfieldCount = confirmed.filter(p => p.position !== 'GK').length;
   const maxOutfield = event.maxOutfield || (isNonFootball ? 50 : 36);
   const maxGk = isNonFootball ? 0 : (event.maxGk ?? 4);
-  const totalQuota = isNonFootball ? event.maxParticipants || maxOutfield : maxOutfield + maxGk;
+  const totalQuota = getTotalCapacity(event);
   const quotaPct = isTournament
     ? Math.min(100, Math.round((teamsCount / Math.max(1, maxTeams)) * 100))
     : Math.min(100, Math.round((confirmed.length / Math.max(1, totalQuota)) * 100));
@@ -113,7 +128,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
   const isCompleted = event.status === 'completed';
   const isClosed = event.status === 'closed';
-  const isFull = isTournament ? teamsCount >= maxTeams : confirmed.length >= totalQuota;
+  const isFull = isTournament ? teamsCount >= maxTeams : isEventCompletelyFull(event, posCounts);
 
   const myTicket = memberTickets.find(t => t.eventId === event.id && t.status !== 'cancelled') || null;
 
@@ -132,6 +147,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         ))
   );
   const canViewMemberDetails = Boolean(isJoined || isAdmin);
+  // Registered members see disabled feature tabs + waiting notice until team draw is done by admin.
+  const waitingForTeamDraw = Boolean(isJoined && !isAdmin && !isNonFootball && !hasTeamsAssigned && !isCompleted);
+  const canAccessFeatureTabs = Boolean(canViewMemberDetails && !waitingForTeamDraw);
+  const googleMapsUrl = buildGoogleMapsUrl(event);
+  const googleMapsEmbedUrl = buildGoogleMapsEmbedUrl(event);
 
   useIsomorphicLayoutEffect(() => {
     try {
@@ -460,7 +480,20 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 VENUE / ARENA
               </dt>
               <dd className="text-xs sm:text-sm font-bold text-white mt-0.5 truncate">
-                {event.venue}
+                {googleMapsUrl ? (
+                  <a
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:text-[#ed3237] transition-colors max-w-full"
+                    title="Buka di Google Maps"
+                  >
+                    <span className="truncate">{event.venue}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0 text-[#ed3237]" strokeWidth={2} />
+                  </a>
+                ) : (
+                  event.venue
+                )}
               </dd>
             </div>
             <div className="py-4 lg:pl-5">
@@ -478,7 +511,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </div>
       </section>
 
-      {/* 2. STONE NUMBERED STAGE SUB-NAV BAR (only unlocked after joining or for admin) */}
+      {/* 2. STONE NUMBERED STAGE SUB-NAV BAR (disabled until team draw completes for registered football members) */}
       {canViewMemberDetails && (
         <nav
           aria-label="Detail Event Stages"
@@ -486,16 +519,21 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 flex items-center gap-1 overflow-x-auto">
             {stageTabs.map(tab => {
-              const isActive = activeTab === tab.key;
+              const isActive = canAccessFeatureTabs && activeTab === tab.key;
               return (
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => changeActiveTab(tab.key)}
-                  className={`min-h-[54px] px-4 first:pl-0 flex items-center gap-2.5 border-b-2 whitespace-nowrap text-left transition-colors cursor-pointer shrink-0 ${
-                    isActive
-                      ? 'border-[#ed3237] text-[var(--pobo-ink)]'
-                      : 'border-transparent text-[var(--pobo-ink-muted)] hover:text-[var(--pobo-ink)]'
+                  disabled={waitingForTeamDraw}
+                  onClick={() => {
+                    if (!waitingForTeamDraw) changeActiveTab(tab.key);
+                  }}
+                  className={`min-h-[54px] px-4 first:pl-0 flex items-center gap-2 border-b-2 whitespace-nowrap text-left transition-colors shrink-0 ${
+                    waitingForTeamDraw
+                      ? 'border-transparent text-[var(--pobo-ink-muted)] opacity-45 cursor-not-allowed'
+                      : isActive
+                        ? 'border-[#ed3237] text-[var(--pobo-ink)] cursor-pointer'
+                        : 'border-transparent text-[var(--pobo-ink-muted)] hover:text-[var(--pobo-ink)] cursor-pointer'
                   }`}
                 >
                   <span
@@ -506,6 +544,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     {tab.num}
                   </span>
                   <span className="text-xs sm:text-sm font-bold tracking-tight">{tab.label}</span>
+                  {waitingForTeamDraw && <Lock className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />}
                 </button>
               );
             })}
@@ -513,10 +552,10 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         </nav>
       )}
 
-      {/* 3. MAIN 12-COLUMN POBO CONTENT LAYOUT */}
+      {/* 3. MAIN 12-COLUMN POBO CONTENT LAYOUT (full width when user is already registered) */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* LEFT COLUMN (8/12) */}
-        <div className="lg:col-span-8 space-y-8">
+        {/* LEFT COLUMN */}
+        <div className={`${isJoined ? 'lg:col-span-12' : 'lg:col-span-8'} space-y-8`}>
           {inviteCode && isTournament && !isJoined && !isCompleted && (
             <div className="pobo-card border-l-[3px] border-l-[#ed3237] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -562,9 +601,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     <span>·</span>
                     <span>{copy.verifiedCommunity}</span>
                   </div>
-                  <span className="pobo-mono text-[10px] uppercase tracking-[0.18em] px-2.5 py-1 bg-[var(--pobo-surface)] border border-[var(--pobo-border)] text-[var(--pobo-ink)]">
-                    REGION: {evtCountry.toUpperCase()}
-                  </span>
+                  {isJoined && (
+                    <span className="pobo-mono text-[10px] font-bold uppercase tracking-[0.18em] px-2.5 py-1 bg-[var(--pobo-success-soft)] border border-[var(--pobo-success-border)] text-[var(--pobo-success)]">
+                      {copy.alreadyJoinedBadge}
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-xs sm:text-sm text-[var(--pobo-ink-muted)] leading-relaxed">
@@ -580,14 +621,101 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     <Clock className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
                     {event.time}
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
-                    {event.venue}
-                  </span>
+                  {googleMapsUrl ? (
+                    <a
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-[var(--pobo-ink)] hover:text-[#ed3237] underline decoration-dotted underline-offset-2"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#ed3237]" strokeWidth={1.75} />
+                      <span>{event.venue}</span>
+                      <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
+                    </a>
+                  ) : (
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
+                      {event.venue}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
           </ScrollReveal>
+
+          {/* GOOGLE MAPS LOCATION CARD */}
+          {googleMapsEmbedUrl && (
+            <div className="pobo-card overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--pobo-border)] flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="pobo-mono text-[10px] uppercase tracking-[0.2em] text-[var(--pobo-ink-muted)] block">
+                    {lang === 'en' ? 'VENUE LOCATION' : 'LOKASI & PETA ARENA'}
+                  </span>
+                  <h2 className="text-sm font-bold text-[var(--pobo-ink)] truncate">{event.venue}</h2>
+                  {event.venueAddress && (
+                    <p className="text-xs text-[var(--pobo-ink-muted)] mt-0.5">{event.venueAddress}</p>
+                  )}
+                </div>
+                {googleMapsUrl && (
+                  <a
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0d0d0f] hover:bg-[#d12328] text-white text-xs font-bold uppercase tracking-wider transition shrink-0"
+                  >
+                    <MapPin className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    <span>{lang === 'en' ? 'Open in Google Maps' : 'Buka di Google Maps'}</span>
+                    <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
+                  </a>
+                )}
+              </div>
+              <div className="h-52 sm:h-64 w-full bg-[var(--pobo-surface)]">
+                <iframe
+                  title={`Peta lokasi ${event.venue}`}
+                  src={googleMapsEmbedUrl}
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* REGISTERED MEMBER BUT TEAM DRAW NOT DONE YET: DISABLE FEATURES & SHOW CLEAR NOTICE */}
+          {waitingForTeamDraw && (
+            <div className="pobo-card p-5 sm:p-6 space-y-4 border-l-[4px] border-l-[#ed3237]">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <span className="pobo-mono text-[10px] font-bold uppercase tracking-[0.2em] px-2.5 py-0.5 inline-block bg-[var(--pobo-success-soft)] border border-[var(--pobo-success-border)] text-[var(--pobo-success)]">
+                    {lang === 'en' ? 'REGISTERED · WAITING FOR TEAM DRAW' : 'TERDAFTAR · MENUNGGU PEMBAGIAN TIM'}
+                  </span>
+                  <h2 className="pobo-display text-xl sm:text-2xl font-bold uppercase text-[var(--pobo-ink)]">
+                    {lang === 'en'
+                      ? 'Features Will Unlock After Team Draw'
+                      : 'Fitur Akan Muncul Setelah Pembagian Tim Berhasil'}
+                  </h2>
+                </div>
+                <Lock className="w-5 h-5 text-[#ed3237] shrink-0 mt-1" strokeWidth={1.75} />
+              </div>
+
+              <p className="text-xs sm:text-sm text-[var(--pobo-ink-muted)] leading-relaxed">
+                {lang === 'en'
+                  ? `You are officially registered for "${event.title}" (${confirmed.length}/${totalQuota} slots filled). Match schedules, team squads, standings, player roster, and documentation features are currently locked and will automatically appear once the organizer completes the team draw.`
+                  : `Kamu sudah resmi terdaftar di "${event.title}". Saat ini slot terisi ${confirmed.length}/${totalQuota}${!isFull ? ' (slot belum penuh)' : ''} dan pembagian tim belum dilakukan oleh panitia. Semua tampilan fitur (Jadwal & Klasemen, Pembagian Tim, Pemain & Top Skor, dan Galeri) sementara dinonaktifkan dan akan otomatis muncul setelah pembagian tim berhasil dilakukan.`}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => navigateToPage('user')}
+                  className="min-h-[42px] px-4 bg-[#0d0d0f] hover:bg-[#d12328] text-white text-xs font-bold uppercase tracking-wider transition inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{lang === 'en' ? 'View My QR Ticket' : 'Lihat Tiket QR Saya'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* PUBLIC VISITORS: SCHEDULE INFO ONLY (SQUADS/PLAYERS/TOP SCORER/GALLERY UNLOCK AFTER REGISTRATION) */}
           {!canViewMemberDetails && (
@@ -613,7 +741,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           )}
 
           {/* TAB 1: JADWAL & KLASEMEN */}
-          {canViewMemberDetails && !isNonFootball && activeTab === 'schedule' && (
+          {canAccessFeatureTabs && !isNonFootball && activeTab === 'schedule' && (
             <div className="space-y-8">
               <div className="space-y-4">
                 <div className="border-t-[3px] border-[var(--pobo-border-strong)] pt-4 flex items-baseline justify-between gap-2">
@@ -766,7 +894,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           )}
 
           {/* TAB 2: PEMBAGIAN TIM */}
-          {canViewMemberDetails && !isNonFootball && activeTab === 'squads' && (
+          {canAccessFeatureTabs && !isNonFootball && activeTab === 'squads' && (
             <div className="space-y-4">
               <div className="border-t-[3px] border-[var(--pobo-border-strong)] pt-4 flex items-baseline justify-between gap-2">
                 <h2 className="pobo-display text-2xl font-bold uppercase tracking-tight text-[var(--pobo-ink)]">
@@ -880,7 +1008,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           )}
 
           {/* TAB 3: PEMAIN & TOP SKOR */}
-          {canViewMemberDetails && activeTab === 'players' && (
+          {canAccessFeatureTabs && activeTab === 'players' && (
             <div className="space-y-6">
               {!isNonFootball && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -982,11 +1110,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     {lang === 'en' ? 'Registered Participants' : 'Daftar Peserta Terdaftar'} (
                     {confirmed.length}/{totalQuota})
                   </h3>
-                  {waiting.length > 0 && (
-                    <span className="pobo-mono text-xs text-[var(--pobo-accent-ink)]">
-                      {waiting.length} WAITING LIST
-                    </span>
-                  )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {confirmed.map((p, idx) => (
@@ -1016,7 +1139,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           )}
 
           {/* TAB 4: GALERI FOTO */}
-          {canViewMemberDetails && activeTab === 'gallery' && (
+          {canAccessFeatureTabs && activeTab === 'gallery' && (
             <div className="space-y-4">
               <div className="border-t-[3px] border-[var(--pobo-border-strong)] pt-4 flex items-baseline justify-between gap-2 flex-wrap">
                 <div>
@@ -1072,7 +1195,8 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           )}
         </div>
 
-        {/* RIGHT COLUMN (4/12): MANIFEST TICKET SIDEBAR MATCHING DAFTAR PESANAN */}
+        {/* RIGHT COLUMN (4/12): MANIFEST TICKET SIDEBAR — HIDDEN ONCE USER IS ALREADY REGISTERED */}
+        {!isJoined && (
         <aside className="lg:col-span-4 lg:sticky lg:top-24">
           <div className="pobo-card">
             <div className="px-5 py-4 border-b border-[var(--pobo-border)] flex items-baseline justify-between gap-2">
@@ -1116,14 +1240,37 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     </span>
                   </div>
                 ) : !isNonFootball ? (
-                  <div className="flex items-center justify-between pobo-mono text-[10px] text-[var(--pobo-ink-muted)]">
-                    <span>
-                      {copy.outfieldLabel}: {outfieldCount}/{maxOutfield}
-                    </span>
-                    <span>
-                      {copy.gkLabel}: {gkCount}/{maxGk}
-                    </span>
-                  </div>
+                  event.roleQuota ? (
+                    <div className="grid grid-cols-2 gap-1.5 pt-1">
+                      {POSITIONS.map(pos => {
+                        const filled = posCounts[pos] || 0;
+                        const max = event.roleQuota?.[pos] ?? 0;
+                        const fullPos = filled >= max;
+                        return (
+                          <div
+                            key={pos}
+                            className={`px-2 py-1 border text-[10px] pobo-mono flex items-center justify-between ${
+                              fullPos
+                                ? 'bg-[var(--pobo-danger-soft)] border-[var(--pobo-danger-border)] text-[var(--pobo-danger)]'
+                                : 'bg-[var(--pobo-bg)] border-[var(--pobo-border)] text-[var(--pobo-ink)]'
+                            }`}
+                          >
+                            <span>{POSITION_LABEL[pos]}</span>
+                            <b>{fullPos ? 'PENUH' : `${filled}/${max}`}</b>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between pobo-mono text-[10px] text-[var(--pobo-ink-muted)]">
+                      <span>
+                        {copy.outfieldLabel}: {outfieldCount}/{maxOutfield}
+                      </span>
+                      <span>
+                        {copy.gkLabel}: {gkCount}/{maxGk}
+                      </span>
+                    </div>
+                  )
                 ) : null}
               </div>
 
@@ -1208,24 +1355,6 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   </div>
                 )}
               </div>
-
-              {isJoined && myTeamInviteUrl && (
-                <div className="pobo-subsurface p-3.5 space-y-2 border-l-[3px] border-l-[#10b981]">
-                  <span className="pobo-mono text-[10px] uppercase tracking-wider text-[var(--pobo-ink-muted)] block">
-                    Link Invite Tim ({myTicket?.teamName})
-                  </span>
-                  <div className="text-[11px] pobo-mono text-[var(--pobo-ink)] break-all bg-[var(--pobo-bg)] border border-[var(--pobo-border)] px-2.5 py-1.5">
-                    {myTeamInviteUrl}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyTeamInvite}
-                    className="w-full py-2 border border-[var(--pobo-border-strong)] bg-[var(--pobo-bg)] text-[var(--pobo-ink)] text-xs font-bold uppercase tracking-wider cursor-pointer"
-                  >
-                    {copiedTeamInvite ? 'Link Invite Tersalin' : 'Salin Link Invite Tim'}
-                  </button>
-                </div>
-              )}
             </div>
 
             {/* Dashed Tear-Line CTA Footer */}
@@ -1247,9 +1376,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 <div className="w-full text-center py-3 px-4 border border-[var(--pobo-border)] bg-[var(--pobo-bg)] text-[var(--pobo-ink-muted)] pobo-mono text-xs uppercase font-bold">
                   {copy.closedReg}
                 </div>
-              ) : isJoined ? (
-                <div className="w-full text-center py-3 px-4 bg-[var(--pobo-success-soft)] border border-[var(--pobo-success-border)] text-[var(--pobo-success)] pobo-mono text-xs uppercase font-bold">
-                  {copy.quickPopupJoinedBanner}
+              ) : isFull ? (
+                <div className="w-full text-center py-3 px-4 border border-[var(--pobo-danger-border)] bg-[var(--pobo-danger-soft)] text-[var(--pobo-danger)] pobo-mono text-xs uppercase font-bold">
+                  {lang === 'en' ? 'Quota Full · Registration Closed' : 'Kuota Penuh · Tidak Bisa Bergabung'}
                 </div>
               ) : (
                 <button
@@ -1258,13 +1387,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                   className="w-full min-h-[46px] bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-4 text-xs uppercase tracking-[0.14em] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>
-                    {isTournament
-                      ? isFull
-                        ? copy.joinByInviteCta
-                        : copy.registerTeamCta
-                      : isFull
-                        ? copy.ctaWaitlist
-                        : copy.buyTicket}
+                    {isTournament ? copy.registerTeamCta : copy.buyTicket}
                   </span>
                   <ArrowRight className="w-4 h-4 text-white" strokeWidth={1.75} />
                 </button>
@@ -1277,10 +1400,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
             </div>
           </div>
         </aside>
+        )}
       </div>
 
       {/* MOBILE STICKY BOTTOM BAR */}
-      {!isCompleted && !isClosed && !isJoined && (
+      {!isCompleted && !isClosed && !isJoined && !isFull && (
         <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0d0d0f] text-white border-t border-[#262830] px-4 py-3 flex items-center justify-between gap-3">
           <div>
             <span className="pobo-mono text-[10px] uppercase tracking-[0.18em] text-[#8e909c] block">
@@ -1299,13 +1423,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
             className="bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-5 h-11 text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>
-              {isTournament
-                ? isFull
-                  ? copy.joinByInviteCta
-                  : copy.registerTeamCta
-                : isFull
-                  ? copy.ctaWaitlistShort
-                  : copy.buyTicket}
+              {isTournament ? copy.registerTeamCta : copy.buyTicket}
             </span>
             <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
           </button>

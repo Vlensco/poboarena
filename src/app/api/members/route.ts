@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { ResultSetHeader } from 'mysql2/promise';
 import { db } from '@/lib/db';
+import { isAdminEmail } from '@/lib/adminAuth';
 import { getMemberState, type MemberRow } from '@/lib/repo';
 import { clearSession, readSession, setSession, unauthorized } from '@/lib/session';
 import { normalizeEmail } from '@/lib/otpStore';
@@ -55,6 +56,18 @@ export async function POST(req: NextRequest) {
     const verifiedEmail = readSession(req, 'otp');
     const email = normalizeEmail(String(body.email || ''));
     if (!verifiedEmail || verifiedEmail !== email) return unauthorized('Verifikasi OTP email dulu.');
+    if (await isAdminEmail(email)) {
+      const blocked = NextResponse.json(
+        {
+          ok: false,
+          error:
+            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan untuk login sebagai Member.',
+        },
+        { status: 403 }
+      );
+      clearSession(blocked, 'otp');
+      return blocked;
+    }
     const [rows] = await pool.query<MemberRow[]>('SELECT * FROM members WHERE email=?', [email]);
     // New email: keep the OTP cookie so the profile form can register it.
     if (!rows[0]) return NextResponse.json({ ok: false, needProfile: true });
@@ -94,6 +107,18 @@ export async function POST(req: NextRequest) {
     const verifiedEmail = readSession(req, 'otp');
     const email = normalizeEmail(String(body.email || ''));
     if (!verifiedEmail || verifiedEmail !== email) return unauthorized('Verifikasi OTP email dulu.');
+    if (await isAdminEmail(email)) {
+      const blocked = NextResponse.json(
+        {
+          ok: false,
+          error:
+            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan untuk mendaftar sebagai Member.',
+        },
+        { status: 403 }
+      );
+      clearSession(blocked, 'otp');
+      return blocked;
+    }
 
     const name = String(body.name || '').trim().slice(0, 120);
     const wa = String(body.wa || '').trim().slice(0, 30);

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { emailOtpStore, normalizeEmail } from '@/lib/otpStore';
 import { setSession } from '@/lib/session';
+import { isAdminEmail } from '@/lib/adminAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Email and verification code are required' },
         { status: 400 }
+      );
+    }
+
+    if (await isAdminEmail(cleanEmail)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan sebagai Member.',
+        },
+        { status: 403 }
       );
     }
 

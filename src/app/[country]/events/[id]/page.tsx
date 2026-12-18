@@ -66,7 +66,7 @@ export default function CountryEventDetailRoutePage() {
             memberTickets={memberTickets}
             inviteCode={inviteCode}
             onBack={() =>
-              navigateToPage(targetEvent.status === 'completed' ? 'archive' : 'home')
+              navigateToPage(targetEvent.status === 'completed' && currentUserAccount ? 'archive' : 'home')
             }
             onJoinEvent={evt => openEventPopup(evt, inviteCode)}
             onNotify={showToast}

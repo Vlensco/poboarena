@@ -2,7 +2,8 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { RowDataPacket } from 'mysql2/promise';
 import { db, getEventRow } from '@/lib/db';
-import { isTeamTournament } from '@/lib/capacity';
+import { isEventCompletelyFull, isSeminarEvent, isTeamTournament, POSITION_LABEL, serverCapacity } from '@/lib/capacity';
+import type { Position } from '@/types';
 import { createSnapTransaction, getMidtransConfigSummary, type MidtransPaymentPreference } from '@/lib/midtrans';
 import { getMemberState, settlePayment, type MemberRow } from '@/lib/repo';
 import { readSession, unauthorized } from '@/lib/session';
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (event.status !== 'open') {
     return NextResponse.json({ ok: false, error: 'Pendaftaran event ini sudah ditutup.' }, { status: 409 });
   }
-  const position = POSITIONS.includes(String(body.position)) ? String(body.position) : 'FORWARD';
+  const position = (POSITIONS.includes(String(body.position)) ? String(body.position) : 'FORWARD') as Position;
 
   const pool = await db();
   const [already] = await pool.query<RowDataPacket[]>(
@@ -42,6 +43,21 @@ export async function POST(req: NextRequest) {
   if (already[0]) return NextResponse.json({ ok: false, error: 'Kamu sudah terdaftar di event ini.' }, { status: 409 });
 
   const teamTournament = isTeamTournament(event);
+  if (!teamTournament) {
+    const [posRows] = await pool.query<RowDataPacket[]>(
+      "SELECT position, COUNT(*) AS n FROM registrations WHERE event_id=? AND status='confirmed' GROUP BY position",
+      [event.id]
+    );
+    const counts: Record<Position, number> = { GK: 0, BACK: 0, MIDFIELD: 0, FORWARD: 0 };
+    for (const r of posRows) counts[r.position as Position] = Number(r.n);
+    if (serverCapacity(event, counts, position)) {
+      const errMsg =
+        isSeminarEvent(event) || isEventCompletelyFull(event, counts)
+          ? 'Kuota event ini sudah penuh. Tidak dapat mendaftar.'
+          : `Kuota posisi ${POSITION_LABEL[position]} sudah habis. Silakan pilih posisi lain yang masih tersedia.`;
+      return NextResponse.json({ ok: false, error: errMsg }, { status: 409 });
+    }
+  }
   const cleanTeamName = String(body.teamName || '').trim();
   if (teamTournament) {
     if (cleanTeamName.length < 2 || cleanTeamName.length > 60) {
@@ -83,8 +99,14 @@ export async function POST(req: NextRequest) {
   );
 
   if (simulate) {
-    await settlePayment(orderId, true);
-    return NextResponse.json({ ok: true, simulated: true, orderId, member: await getMemberState(memberId) });
+    try {
+      await settlePayment(orderId, true);
+      return NextResponse.json({ ok: true, simulated: true, orderId, member: await getMemberState(memberId) });
+    } catch (err) {
+      await pool.query("UPDATE payments SET status='FAILED' WHERE order_id=?", [orderId]);
+      const message = err instanceof Error ? err.message : 'Kuota event sudah penuh.';
+      return NextResponse.json({ ok: false, error: message }, { status: 409 });
+    }
   }
 
   try {

@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Download, FileSpreadsheet, FileText, Filter, MapPin } from 'lucide-react';
+import { CalendarDays, Download, FileSpreadsheet, FileText, MapPin } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import type { MatchdayEvent } from '@/types';
 import type { AdminSection } from './AdminShell';
 import { getAutoEventBannerUrl } from '@/data/initialData';
-import { getEventFormat } from '@/lib/capacity';
+import { getEventFormat, getTotalCapacity } from '@/lib/capacity';
 import { countdownLabel, sortByEventDate } from '@/lib/eventDate';
 import {
   computeStatementStats,
@@ -16,6 +16,7 @@ import {
 } from '@/lib/adminExport';
 import { AdminTableSkeleton } from '../PoboSkeleton';
 import { AdminDetailModal, type AdminModalTarget } from './AdminDetailModal';
+import { AdminFilterDropdown, type ActiveFilterChip } from './AdminFilterDropdown';
 import { Button, Card, Pill, Progress, SectionHeader, inputCls, money } from './ui';
 
 export const STATUS_PILL: Record<MatchdayEvent['status'], { tone: 'green' | 'amber' | 'zinc' | 'dark'; label: string }> = {
@@ -46,8 +47,34 @@ export const AdminDashboard: React.FC<{
   const [payStatusFilter, setPayStatusFilter] = useState<'all' | 'PAID' | 'PENDING' | 'FAILED'>('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftEvent, setDraftEvent] = useState('all');
+  const [draftEventStatus, setDraftEventStatus] = useState<'all' | MatchdayEvent['status']>('all');
+  const [draftPayStatus, setDraftPayStatus] = useState<'all' | 'PAID' | 'PENDING' | 'FAILED'>('all');
+  const [draftFrom, setDraftFrom] = useState('');
+  const [draftTo, setDraftTo] = useState('');
   const [exportingPdf, setExportingPdf] = useState(false);
   const [detailTarget, setDetailTarget] = useState<AdminModalTarget | null>(null);
+
+  const handleToggleFilter = (open: boolean) => {
+    if (open) {
+      setDraftEvent(eventFilter);
+      setDraftEventStatus(eventStatusFilter);
+      setDraftPayStatus(payStatusFilter);
+      setDraftFrom(dateFrom);
+      setDraftTo(dateTo);
+    }
+    setFilterOpen(open);
+  };
+
+  const applyDraftFilters = () => {
+    setEventFilter(draftEvent);
+    setEventStatusFilter(draftEventStatus);
+    setPayStatusFilter(draftPayStatus);
+    setDateFrom(draftFrom);
+    setDateTo(draftTo);
+    setFilterOpen(false);
+  };
 
   useEffect(() => {
     void loadAdminRecap();
@@ -162,15 +189,37 @@ export const AdminDashboard: React.FC<{
     setPayStatusFilter('all');
     setDateFrom('');
     setDateTo('');
+    setDraftEvent('all');
+    setDraftEventStatus('all');
+    setDraftPayStatus('all');
+    setDraftFrom('');
+    setDraftTo('');
+    setFilterOpen(false);
   };
 
-  const hasFilter = eventFilter !== 'all' || eventStatusFilter !== 'all' || payStatusFilter !== 'all' || Boolean(dateFrom || dateTo);
+  const activeFilterChips: ActiveFilterChip[] = [
+    ...(eventFilter !== 'all'
+      ? [{
+          label: `Event: ${state.eventsList.find(e => e.id === eventFilter)?.title || eventFilter}`,
+          onRemove: () => setEventFilter('all'),
+        }]
+      : []),
+    ...(eventStatusFilter !== 'all'
+      ? [{ label: `Status: ${STATUS_PILL[eventStatusFilter].label}`, onRemove: () => setEventStatusFilter('all') }]
+      : []),
+    ...(payStatusFilter !== 'all'
+      ? [{ label: `Bayar: ${payStatusFilter}`, onRemove: () => setPayStatusFilter('all') }]
+      : []),
+    ...(dateFrom || dateTo
+      ? [{ label: `Periode: ${dateFrom || 'Awal'} – ${dateTo || 'Sekarang'}`, onRemove: () => { setDateFrom(''); setDateTo(''); } }]
+      : []),
+  ];
 
   const EventCard = ({ evt }: { evt: MatchdayEvent }) => {
     const s = byId.get(evt.id);
     const fmt = getEventFormat(evt);
     const fmtLabel = fmt === 'seminar' ? 'Seminar QR' : 'Acak Tim';
-    const capacity = Number(s?.capacity ?? (evt.maxOutfield || 0) + (evt.maxGk || 0));
+    const capacity = Number(s?.capacity ?? getTotalCapacity(evt));
     const filled = Number(s?.confirmed ?? (evt.confirmed || []).length);
     const cd = countdownLabel(evt.date);
     return (
@@ -187,7 +236,7 @@ export const AdminDashboard: React.FC<{
               <Pill tone={cd.tone}>{cd.label}</Pill>
             </span>
           )}
-          <span className="absolute top-2 right-2 text-[10px] font-bold bg-black/60 text-white px-1.5 py-0.5 rounded">{fmtLabel} · {evt.country}</span>
+          <span className="absolute top-2 right-2 text-[10px] font-bold bg-black/60 text-white px-1.5 py-0.5 rounded">{fmtLabel}</span>
         </div>
         <div className="p-4 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
@@ -239,51 +288,49 @@ export const AdminDashboard: React.FC<{
         }
       />
 
-      {/* Interactive Filter Panel */}
-      <Card className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 inline-flex items-center gap-1.5">
-            <Filter className="w-3.5 h-3.5" /> Filter Statement & Dashboard
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
+      {/* Collapsible Dropdown Filter with Save Button */}
+      <AdminFilterDropdown
+        open={filterOpen}
+        onOpenChange={handleToggleFilter}
+        activeCount={activeFilterChips.length}
+        title="Filter Statement & Dashboard"
+        chips={activeFilterChips}
+        onSave={applyDraftFilters}
+        onReset={resetFilters}
+      >
+        <div className="space-y-1.5">
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Periode Cepat</span>
+          <div className="flex flex-wrap gap-1.5">
             {[
-              { label: 'Semua', fn: () => { setDateFrom(''); setDateTo(''); } },
-              { label: 'Hari Ini', fn: () => { const t = daysAgoIso(0); setDateFrom(t); setDateTo(t); } },
-              { label: '7 Hari', fn: () => { setDateFrom(daysAgoIso(7)); setDateTo(daysAgoIso(0)); } },
-              { label: '30 Hari', fn: () => { setDateFrom(daysAgoIso(30)); setDateTo(daysAgoIso(0)); } },
+              { label: 'Semua', fn: () => { setDraftFrom(''); setDraftTo(''); } },
+              { label: 'Hari Ini', fn: () => { const t = daysAgoIso(0); setDraftFrom(t); setDraftTo(t); } },
+              { label: '7 Hari', fn: () => { setDraftFrom(daysAgoIso(7)); setDraftTo(daysAgoIso(0)); } },
+              { label: '30 Hari', fn: () => { setDraftFrom(daysAgoIso(30)); setDraftTo(daysAgoIso(0)); } },
             ].map(p => (
               <button
                 key={p.label}
                 type="button"
                 onClick={p.fn}
-                className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-zinc-100 hover:bg-zinc-200 text-zinc-700 cursor-pointer"
               >
                 {p.label}
               </button>
             ))}
-            {hasFilter && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#ed3237] hover:underline cursor-pointer"
-              >
-                Reset Filter
-              </button>
-            )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-          <div>
-            <label htmlFor="dash-evt" className="block text-[11px] font-medium text-zinc-500 mb-1">Event</label>
-            <select id="dash-evt" value={eventFilter} onChange={e => setEventFilter(e.target.value)} className={inputCls}>
-              <option value="all">Semua event ({state.eventsList.length})</option>
-              {state.eventsList.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
-            </select>
-          </div>
+        <div>
+          <label htmlFor="dash-evt" className="block text-[11px] font-medium text-zinc-500 mb-1">Event</label>
+          <select id="dash-evt" value={draftEvent} onChange={e => setDraftEvent(e.target.value)} className={inputCls}>
+            <option value="all">Semua event ({state.eventsList.length})</option>
+            {state.eventsList.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label htmlFor="dash-evt-st" className="block text-[11px] font-medium text-zinc-500 mb-1">Status Event</label>
-            <select id="dash-evt-st" value={eventStatusFilter} onChange={e => setEventStatusFilter(e.target.value as typeof eventStatusFilter)} className={inputCls}>
+            <select id="dash-evt-st" value={draftEventStatus} onChange={e => setDraftEventStatus(e.target.value as typeof eventStatusFilter)} className={inputCls}>
               <option value="all">Semua status</option>
               <option value="open">Open</option>
               <option value="live">Live</option>
@@ -293,23 +340,26 @@ export const AdminDashboard: React.FC<{
           </div>
           <div>
             <label htmlFor="dash-pay-st" className="block text-[11px] font-medium text-zinc-500 mb-1">Status Bayar</label>
-            <select id="dash-pay-st" value={payStatusFilter} onChange={e => setPayStatusFilter(e.target.value as typeof payStatusFilter)} className={inputCls}>
+            <select id="dash-pay-st" value={draftPayStatus} onChange={e => setDraftPayStatus(e.target.value as typeof payStatusFilter)} className={inputCls}>
               <option value="all">Semua transaksi</option>
               <option value="PAID">Sukses (PAID)</option>
               <option value="PENDING">Idle / Menunggu</option>
               <option value="FAILED">Gagal / Batal</option>
             </select>
           </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
           <div>
             <label htmlFor="dash-from" className="block text-[11px] font-medium text-zinc-500 mb-1">Dari Tanggal</label>
-            <input id="dash-from" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className={inputCls} />
+            <input id="dash-from" type="date" value={draftFrom} onChange={e => setDraftFrom(e.target.value)} className={inputCls} />
           </div>
           <div>
             <label htmlFor="dash-to" className="block text-[11px] font-medium text-zinc-500 mb-1">Sampai Tanggal</label>
-            <input id="dash-to" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className={inputCls} />
+            <input id="dash-to" type="date" value={draftTo} onChange={e => setDraftTo(e.target.value)} className={inputCls} />
           </div>
         </div>
-      </Card>
+      </AdminFilterDropdown>
 
       {/* Clickable KPI Statement Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -339,7 +389,7 @@ export const AdminDashboard: React.FC<{
             setDetailTarget({
               kind: 'kpi',
               title: `Peserta Terkonfirmasi (${stats.confirmedCount})`,
-              subtitle: `Waiting list: ${stats.waitingCount} · Klik peserta untuk lihat profil.`,
+              subtitle: 'Klik peserta untuk melihat profil lengkap.',
               mode: 'registrations',
               registrations: filteredRegs.filter(r => r.status === 'confirmed'),
             })
@@ -350,7 +400,7 @@ export const AdminDashboard: React.FC<{
             <span>Terkonfirmasi</span><span className="text-[#ed3237]">Detail →</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-1">{stats.confirmedCount}</div>
-          <div className="text-[11px] text-zinc-400 mt-0.5">Waiting: {stats.waitingCount}</div>
+          <div className="text-[11px] text-zinc-400 mt-0.5">Peserta aktif</div>
         </button>
 
         <button

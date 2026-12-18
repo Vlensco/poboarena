@@ -2,9 +2,18 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { QrCode, Building2, Smartphone, CreditCard, CheckCircle2, Loader2, X, Lock, RefreshCw, ExternalLink } from 'lucide-react';
-import { CountryCode, LocaleLang, MemberState, Player, Position } from '../types';
+import { CountryCode, LocaleLang, MatchdayEvent, MemberState, Player, Position } from '../types';
 import { usePoboApp } from '../context/PoboContext';
 import { formatEventPrice } from '../lib/i18n';
+import {
+  getAvailablePositions,
+  getPositionCounts,
+  getRemainingForPosition,
+  isEventCompletelyFull,
+  POSITION_LABEL,
+  POSITIONS,
+  serverCapacity,
+} from '../lib/capacity';
 
 interface MidtransSnapCallbacks {
   onSuccess?: (result?: { order_id?: string; payment_type?: string }) => void;
@@ -26,7 +35,8 @@ interface MidtransModalProps {
   amount: number;
   eventId: string;
   eventTitle: string;
-  isWaitlist: boolean;
+  event?: MatchdayEvent;
+  isWaitlist?: boolean;
   country?: CountryCode;
   lang?: LocaleLang;
   initialPosition?: Position;
@@ -49,7 +59,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
   amount,
   eventId,
   eventTitle,
-  isWaitlist,
+  event: propEvent,
   country = 'id',
   lang = 'id',
   initialPosition,
@@ -60,16 +70,26 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
   onSuccess,
   onClose,
 }) => {
+  const { applyMemberState, state } = usePoboApp();
+  const targetEvent = propEvent || state.eventsList.find(e => e.id === eventId);
+  const posCounts = getPositionCounts(targetEvent?.confirmed || []);
+  const availablePositions = targetEvent ? getAvailablePositions(targetEvent, posCounts) : POSITIONS;
+  const preferredPos = initialPosition || player.position || 'FORWARD';
+  const safeInitialPos =
+    !isNonFootball && targetEvent && serverCapacity(targetEvent, posCounts, preferredPos)
+      ? availablePositions[0] || preferredPos
+      : preferredPos;
+
   const [method, setMethod] = useState<'qris' | 'va' | 'ewallet' | 'cc'>('qris');
-  const [selectedPosition, setSelectedPosition] = useState<Position>(
-    initialPosition || player.position || 'FORWARD'
-  );
+  const [selectedPosition, setSelectedPosition] = useState<Position>(safeInitialPos);
   const [isProcessing, setIsProcessing] = useState(false);
   const [step, setStep] = useState<'select' | 'pay' | 'pending' | 'success'>('select');
   const [snapError, setSnapError] = useState<string | null>(null);
   const [orderId, setOrderId] = useState('—');
   const [snapToken, setSnapToken] = useState<string | null>(null);
-  const { applyMemberState } = usePoboApp();
+  const eventFull = targetEvent ? isEventCompletelyFull(targetEvent, posCounts) : false;
+  const selectedPosFull =
+    !isNonFootball && targetEvent ? serverCapacity(targetEvent, posCounts, selectedPosition) : false;
 
   const clientKey = (process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || '').trim();
   const isProdFlag = (process.env.NEXT_PUBLIC_MIDTRANS_IS_PRODUCTION || '').trim().toLowerCase();
@@ -232,6 +252,14 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
   };
 
   const handlePay = async () => {
+    if (eventFull) {
+      setSnapError('Kuota event ini sudah penuh. Tidak dapat mendaftar.');
+      return;
+    }
+    if (selectedPosFull) {
+      setSnapError(`Kuota posisi ${POSITION_LABEL[selectedPosition]} sudah habis. Pilih posisi lain yang masih tersedia.`);
+      return;
+    }
     setSnapError(null);
     setIsProcessing(true);
     setStep('pay');
@@ -351,11 +379,6 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
             <span className="text-base font-bold text-[var(--pobo-accent-ink)] pobo-mono">
               {formattedTotal}
             </span>
-            {isWaitlist && (
-              <span className="pobo-mono text-[10px] text-[var(--pobo-ink-muted)] block">
-                {lang === 'en' ? 'Waiting List Deposit' : 'Deposit Waiting List'}
-              </span>
-            )}
           </div>
         </div>
 
@@ -370,13 +393,30 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                   </label>
                   <select
                     value={selectedPosition}
-                    onChange={e => setSelectedPosition(e.target.value as Position)}
+                    onChange={e => {
+                      setSelectedPosition(e.target.value as Position);
+                      setSnapError(null);
+                    }}
                     className="w-full pobo-input p-2.5 text-xs"
                   >
-                    <option value="FORWARD">Forward (Penyerang)</option>
-                    <option value="MIDFIELD">Midfielder (Gelandang)</option>
-                    <option value="BACK">Defender (Bek)</option>
-                    <option value="GK">Kiper (GK)</option>
+                    {POSITIONS.map(pos => {
+                      const fullPos = targetEvent ? serverCapacity(targetEvent, posCounts, pos) : false;
+                      const rem = targetEvent ? getRemainingForPosition(targetEvent, posCounts, pos) : null;
+                      const label =
+                        pos === 'FORWARD'
+                          ? 'Forward (Depan / Penyerang)'
+                          : pos === 'MIDFIELD'
+                            ? 'Midfielder (Tengah)'
+                            : pos === 'BACK'
+                              ? 'Defender (Belakang)'
+                              : 'Kiper (GK)';
+                      return (
+                        <option key={pos} value={pos} disabled={fullPos}>
+                          {label}
+                          {rem !== null ? (fullPos ? ' — Penuh' : ` — ${rem} slot tersisa`) : ''}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
               )}
@@ -488,10 +528,17 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
 
               <button
                 type="button"
+                disabled={eventFull || selectedPosFull}
                 onClick={handlePay}
-                className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer"
               >
-                {lang === 'en' ? `Pay ${formattedTotal}` : `Bayar ${formattedTotal}`}
+                {eventFull
+                  ? 'Kuota Event Penuh'
+                  : selectedPosFull
+                    ? `Kuota ${POSITION_LABEL[selectedPosition]} Habis`
+                    : lang === 'en'
+                      ? `Pay ${formattedTotal}`
+                      : `Bayar ${formattedTotal}`}
               </button>
             </>
           )}

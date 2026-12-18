@@ -48,3 +48,27 @@ export async function getAdminSession(req: NextRequest): Promise<AdminProfile | 
   if (!rows[0]) return null;
   return adminRowToProfile(rows[0]);
 }
+
+/** True when `email` already belongs to any Admin / Superadmin account. */
+export async function isAdminEmail(email: string): Promise<boolean> {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return false;
+  const pool = await db();
+  const [rows] = await pool.query<RowDataPacket[]>(
+    'SELECT 1 FROM admins WHERE LOWER(email)=LOWER(?) LIMIT 1',
+    [clean]
+  );
+  return rows.length > 0;
+}
+
+/** True when `email` already belongs to any Member account. */
+export async function isMemberEmail(email: string): Promise<boolean> {
+  const clean = String(email || '').trim().toLowerCase();
+  if (!clean) return false;
+  const pool = await db();
+  const [rows] = await pool.query<RowDataPacket[]>(
+    'SELECT 1 FROM members WHERE LOWER(email)=LOWER(?) LIMIT 1',
+    [clean]
+  );
+  return rows.length > 0;
+}

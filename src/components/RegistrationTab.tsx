@@ -3,6 +3,7 @@
 import React from 'react';
 import { CountryCode, LocaleLang, MatchdayEvent, Player, UserAccount } from '../types';
 import { getCopy } from '../lib/i18n';
+import { isEventCompletelyFull } from '../lib/capacity';
 import { usePoboApp } from '../context/PoboContext';
 import { OwlEventCarousel } from './OwlEventCarousel';
 
@@ -37,7 +38,22 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
 }) => {
   const { searchQuery, setSearchQuery } = usePoboApp();
   const copy = getCopy(lang);
-  const allOpenEvents = eventsList.filter(e => e.status !== 'completed');
+  const isJoinedByUser = (evt: MatchdayEvent) => {
+    if (!currentUser) return false;
+    if ((currentUser.joinedEventIds || []).includes(evt.id)) return true;
+    return (evt.confirmed || []).some(
+      p =>
+        (currentUser.email && p.email?.toLowerCase() === currentUser.email.toLowerCase()) ||
+        p.wa === currentUser.wa
+    );
+  };
+  // Hide completed/closed events AND hide completely full events for members who haven't joined.
+  // If admin later adds slots, isEventCompletelyFull(e) becomes false and the event automatically reappears.
+  const allOpenEvents = eventsList.filter(e => {
+    if (e.status === 'completed' || e.status === 'closed') return false;
+    if (isEventCompletelyFull(e) && !isJoinedByUser(e)) return false;
+    return true;
+  });
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredOpenEvents = normalizedQuery

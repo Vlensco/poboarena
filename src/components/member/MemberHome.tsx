@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Award,
   CalendarDays,
   ChevronLeft,
@@ -25,9 +26,10 @@ import {
 import { usePoboApp } from '@/context/PoboContext';
 import { FEATURES } from '@/lib/features';
 import { useLeaderboard } from '@/lib/useLeaderboard';
-import { isSeminarEvent, isTeamTournament, POSITION_LABEL } from '@/lib/capacity';
+import { getTotalCapacity, isEventCompletelyFull, isSeminarEvent, isTeamTournament, POSITION_LABEL } from '@/lib/capacity';
 import { formatEventPrice } from '@/lib/i18n';
-import { createEmptyTeams } from '@/data/initialData';
+import { buildGoogleMapsUrl } from '@/lib/maps';
+import { createEmptyTeams, getAutoEventBannerUrl } from '@/data/initialData';
 import { matchMemberPhotos, type MatchedPhoto } from '@/lib/faceMatcher';
 import { ALL_TEAM_KEYS, type MatchdayEvent, type TicketInfo } from '@/types';
 import { AvatarWithLightbox } from '../AvatarLightbox';
@@ -44,7 +46,7 @@ const TABS: { key: Tab; label: string; icon: React.ElementType }[] = [
   { key: 'tickets', label: 'Tiket', icon: Ticket },
   { key: 'events', label: 'Event', icon: CalendarDays },
   { key: 'rank', label: 'Peringkat', icon: Trophy },
-  { key: 'photos', label: 'Foto', icon: ImageIcon },
+  { key: 'photos', label: 'Arsip', icon: ImageIcon },
 ];
 const VISIBLE_TABS = TABS.filter(t => FEATURES.pointsSystem || t.key !== 'rank');
 
@@ -89,7 +91,7 @@ function teamOf(evt: MatchdayEvent | undefined, ticket: TicketInfo) {
 
 /** Member home, layout F: player card, tickets, events, ranking, and checked-in photo gallery. */
 export const MemberHome: React.FC = () => {
-  const { currentUserAccount: me, memberTickets, pendingOrders, memberStats, state, triggerEventJoin, refreshMember, refreshEvents, applyMemberState, showToast } = usePoboApp();
+  const { currentUserAccount: me, memberTickets, pendingOrders, memberStats, state, triggerEventJoin, openEventDetail, refreshMember, refreshEvents, applyMemberState, showToast } = usePoboApp();
   const { rows: board } = useLeaderboard(FEATURES.pointsSystem);
   const [tab, setTab] = useState<Tab>('profile');
   const [selectedPhotoEventId, setSelectedPhotoEventId] = useState<'all' | string>('all');
@@ -105,7 +107,8 @@ export const MemberHome: React.FC = () => {
   useIsomorphicLayoutEffect(() => {
     try {
       const sp = new URLSearchParams(window.location.search);
-      const fromUrl = sp.get('tab') as Tab | null;
+      const rawUrlTab = sp.get('tab');
+      const fromUrl = (rawUrlTab === 'archive' ? 'photos' : rawUrlTab) as Tab | null;
       const fromStorage = sessionStorage.getItem(MEMBER_TAB_KEY) as Tab | null;
       const restoredTab =
         (fromUrl && VALID_MEMBER_TABS.has(fromUrl) ? fromUrl : null) ||
@@ -239,7 +242,11 @@ export const MemberHome: React.FC = () => {
   if (!me) return null;
 
   const upcoming = tickets.find(t => events.get(t.eventId)?.status !== 'completed');
-  const openEvents = state.eventsList.filter(e => e.status === 'open' && !tickets.some(t => t.eventId === e.id));
+  // Automatically hides events whose slots are completely full; reappears automatically when admin adds slots.
+  const openEvents = state.eventsList.filter(
+    e => e.status === 'open' && !tickets.some(t => t.eventId === e.id) && !isEventCompletelyFull(e)
+  );
+  const completedArchiveEvents = state.eventsList.filter(e => e.status === 'completed');
   const s = memberStats;
   const initials = me.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase()).join('');
 
@@ -287,6 +294,13 @@ export const MemberHome: React.FC = () => {
     const isSeminar = evt ? isSeminarEvent(evt) : false;
     const evtClosed = evt?.status === 'completed' || evt?.status === 'closed';
     const evtCountry = evt?.country || 'id';
+    const mapHref = buildGoogleMapsUrl({
+      venue: evt?.venue || t.venue,
+      venueAddress: evt?.venueAddress,
+      venueLat: evt?.venueLat,
+      venueLng: evt?.venueLng,
+      venueMapUrl: evt?.venueMapUrl || t.venueMapUrl,
+    });
     const inviteUrl =
       t.teamInviteCode && typeof window !== 'undefined'
         ? `${window.location.origin}/${evtCountry}/events/${t.eventId}?invite=${t.teamInviteCode}`
@@ -294,12 +308,24 @@ export const MemberHome: React.FC = () => {
 
     return (
       <div className={`${card} p-4 flex ${compact ? 'gap-3.5 items-start' : 'flex-col sm:flex-row gap-4 items-center sm:items-start'}`}>
-        <TicketQr code={t.ticketCode} checkedInAt={t.checkedInAt} expired={evtClosed} size={compact ? 72 : 112} />
+        <TicketQr
+          code={t.ticketCode}
+          memberName={me.name}
+          memberPhone={me.wa}
+          eventTitle={t.eventTitle}
+          eventDate={t.eventDate}
+          eventTime={t.eventTime}
+          venue={t.venue}
+          positionLabel={isSeminar ? 'Peserta' : POSITION_LABEL[t.position]}
+          checkedInAt={t.checkedInAt}
+          expired={evtClosed}
+          size={compact ? 72 : 112}
+          showDownloadButton={!compact}
+          onDownloaded={() => showToast('success', 'QR tiket berhasil diunduh untuk dipakai saat offline.', 'Download QR')}
+        />
         <div className="min-w-0 w-full flex-1 space-y-1.5">
           <div className="flex flex-wrap gap-1.5">
-            {t.status === 'waiting' ? (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">Waiting list</span>
-            ) : t.checkedInAt ? (
+            {t.checkedInAt ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-[#d12328]">QR Expired · Sudah Check-in</span>
             ) : evtClosed ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700">QR Expired · Selesai</span>
@@ -312,9 +338,24 @@ export const MemberHome: React.FC = () => {
           </div>
           <h3 className="font-bold text-zinc-900 leading-snug">{t.eventTitle}</h3>
           <div className="text-xs text-zinc-500 space-y-0.5">
-            <div className="flex items-center gap-1.5"><CalendarDays className="w-3.5 h-3.5" /> {t.eventDate}</div>
-            <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> {t.eventTime}</div>
-            {!compact && <div className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {t.venue}</div>}
+            <div className="flex items-center gap-1.5"><CalendarDays className="w-3.5 h-3.5 shrink-0" /> {t.eventDate}</div>
+            <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 shrink-0" /> {t.eventTime}</div>
+            {!compact && (
+              mapHref ? (
+                <a
+                  href={mapHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-zinc-700 hover:text-[#ed3237] underline decoration-dotted underline-offset-2"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#ed3237] shrink-0" />
+                  <span>{t.venue}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              ) : (
+                <div className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 shrink-0" /> {t.venue}</div>
+              )
+            )}
           </div>
           {(t.teamName || team) && (
             <div className="text-xs flex items-center gap-1.5 pt-1">
@@ -328,8 +369,16 @@ export const MemberHome: React.FC = () => {
               {t.ticketCode} · {isSeminar ? 'Peserta · Absensi QR' : POSITION_LABEL[t.position]}
             </div>
           )}
-          {!compact && inviteUrl && (
-            <div className="pt-2 flex flex-wrap items-center gap-2">
+          <div className="pt-1.5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openEventDetail(t.eventId, evtCountry)}
+              className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 border border-zinc-200 hover:border-zinc-400 text-zinc-800 rounded-lg cursor-pointer"
+            >
+              <span>Detail Event</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+            {!compact && inviteUrl && (
               <button
                 type="button"
                 onClick={() => {
@@ -340,8 +389,8 @@ export const MemberHome: React.FC = () => {
               >
                 <Copy className="w-3.5 h-3.5" /> Salin Link Invite ({t.teamInviteCode})
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     );
@@ -551,7 +600,7 @@ export const MemberHome: React.FC = () => {
       {tab === 'tickets' && (
         <section className="space-y-3">
           <h1 className="text-xl font-bold">Tiket saya ({tickets.length})</h1>
-          <p className="text-sm text-zinc-500">Ketuk QR untuk memperbesar, lalu tunjukkan ke panitia di pintu masuk. QR otomatis expired setelah scan.</p>
+          <p className="text-sm text-zinc-500">Ketuk QR untuk memperbesar atau klik &quot;Download QR&quot; untuk menyimpan tiket offline. QR otomatis expired setelah scan.</p>
           {tickets.length === 0 ? <p className={`${card} p-4 text-sm text-zinc-500`}>Belum ada tiket.</p> : tickets.map(t => <TicketCard key={t.registrationId} t={t} />)}
         </section>
       )}
@@ -559,16 +608,29 @@ export const MemberHome: React.FC = () => {
       {tab === 'events' && (
         <section className="space-y-3">
           <h1 className="text-xl font-bold">Event dibuka</h1>
-          {openEvents.length === 0 && <p className={`${card} p-4 text-sm text-zinc-500`}>Belum ada event baru. Pantau terus!</p>}
+          {openEvents.length === 0 && <p className={`${card} p-4 text-sm text-zinc-500`}>Belum ada event baru dengan slot tersedia. Jika panitia menambah slot, event akan otomatis muncul di sini!</p>}
           {openEvents.map(e => {
             const isTournament = isTeamTournament(e);
             const filled = isTournament ? (e.registeredTeams || []).length : (e.confirmed || []).length;
-            const cap = isTournament ? (e.maxTeams || 4) : ((e.maxOutfield || 0) + (e.maxGk || 0));
+            const cap = isTournament ? (e.maxTeams || 4) : getTotalCapacity(e);
+            const gmaps = buildGoogleMapsUrl(e);
             return (
               <div key={e.id} className={`${card} p-4 flex flex-wrap gap-3 items-center`}>
                 <div className="flex-1 min-w-[200px]">
                   <h3 className="font-bold text-zinc-900">{e.title}</h3>
-                  <p className="text-xs text-zinc-500">{e.date} · {e.time} · {e.venue}</p>
+                  <p className="text-xs text-zinc-500">{e.date} · {e.time}</p>
+                  {gmaps ? (
+                    <a
+                      href={gmaps}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-zinc-600 hover:text-[#ed3237] underline decoration-dotted mt-0.5"
+                    >
+                      <MapPin className="w-3 h-3 text-[#ed3237]" /> {e.venue} <ExternalLink className="w-3 h-3" />
+                    </a>
+                  ) : (
+                    <p className="text-xs text-zinc-500">{e.venue}</p>
+                  )}
                   <div className="mt-2 h-1.5 bg-zinc-100 rounded-full overflow-hidden max-w-xs"><div className="h-full bg-[#ed3237]" style={{ width: `${cap ? Math.min(100, (filled / cap) * 100) : 0}%` }} /></div>
                   <p className="text-xs text-zinc-500 mt-1">
                     {filled}/{cap} {isTournament ? 'tim' : 'slot'} · {formatEventPrice(e.price, e.country || 'id')} {isTournament ? '/ tim' : ''}
@@ -591,12 +653,12 @@ export const MemberHome: React.FC = () => {
       )}
 
       {tab === 'photos' && (
-        <section className="space-y-4">
+        <section className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h1 className="text-xl font-bold">Dokumentasi Event ({displayedPhotos.length})</h1>
+              <h1 className="text-xl font-bold">Arsip &amp; Dokumentasi Foto ({displayedPhotos.length})</h1>
               <p className="text-xs text-zinc-500">
-                Foto dari event yang sudah kamu ikuti dan telah berhasil check-in di lokasi. Klik foto untuk lihat detail &amp; unduh.
+                Arsip foto dari event yang sudah kamu ikuti &amp; check-in di lokasi, serta riwayat event selesai. Klik foto untuk lihat detail &amp; unduh.
               </p>
             </div>
             {ENABLE_AI_FACE_SORT && (
@@ -736,6 +798,57 @@ export const MemberHome: React.FC = () => {
                 </ul>
               )}
             </>
+          )}
+
+          {/* Arsip Event Selesai (dipindah dari navbar utama ke dalam Akun Saya) */}
+          {completedArchiveEvents.length > 0 && (
+            <div className="space-y-3 pt-2 border-t border-zinc-200">
+              <div>
+                <h2 className="text-base font-bold text-zinc-900">
+                  Arsip Event Selesai ({completedArchiveEvents.length})
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Rekap pertandingan, pembagian tim, dan dokumentasi sesi sebelumnya.
+                </p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {completedArchiveEvents.map(evt => {
+                  const coverUrl = evt.imageUrl || getAutoEventBannerUrl(evt);
+                  const photoCount = evt.galleryUrls?.length || 1;
+                  return (
+                    <button
+                      key={evt.id}
+                      type="button"
+                      onClick={() => openEventDetail(evt.id, evt.country || 'id')}
+                      className={`${card} overflow-hidden text-left hover:border-zinc-400 transition cursor-pointer flex flex-col`}
+                    >
+                      <div className="relative h-32 w-full bg-zinc-900 overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={coverUrl} alt={evt.title} className="w-full h-full object-cover" loading="lazy" />
+                        <span className="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded bg-black/75 text-white">
+                          {photoCount} Foto
+                        </span>
+                        {evt.championTeamName && (
+                          <span className="absolute bottom-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
+                            Juara: {evt.championTeamName}
+                          </span>
+                        )}
+                      </div>
+                      <div className="p-3.5 space-y-1 flex-1 flex flex-col justify-between">
+                        <div>
+                          <div className="font-bold text-sm text-zinc-900 line-clamp-1">{evt.title}</div>
+                          <div className="text-xs text-zinc-500">{evt.date} · {evt.venue}</div>
+                        </div>
+                        <div className="pt-2 text-xs font-semibold text-[#ed3237] inline-flex items-center gap-1">
+                          <span>Lihat Rekap &amp; Galeri</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </section>
       )}

@@ -4,7 +4,7 @@ import React from 'react';
 import { Globe, LogOut, Moon, Search, Sun, User, X } from 'lucide-react';
 import { CountryCode, LocaleLang, UserAccount } from '../types';
 import { usePoboApp } from '../context/PoboContext';
-import { getCopy, SUPPORTED_COUNTRIES } from '../lib/i18n';
+import { getCopy } from '../lib/i18n';
 import { PoboLogo } from './PoboLogo';
 
 export type HeaderActivePage = 'home' | 'archive' | 'event-detail' | 'user' | 'admin';
@@ -28,9 +28,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   activePage,
   isAdmin,
   currentUser,
-  country: propCountry,
   lang: propLang,
-  onSwitchCountry: propSwitchCountry,
   onChangeLang: propChangeLang,
   onNavigatePage,
   onOpenLogin,
@@ -39,13 +37,10 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   onLogoutAdmin,
 }) => {
   const ctx = usePoboApp();
-  const activeCountry = propCountry ?? ctx.country;
   const activeLang = propLang ?? ctx.lang;
-  const handleSwitchCountry = propSwitchCountry ?? ctx.switchCountry;
   const handleChangeLang = propChangeLang ?? ctx.setLang;
   const { searchQuery, setSearchQuery, contentTheme, toggleContentTheme } = ctx;
   const copy = getCopy(activeLang);
-  const canViewArchive = Boolean(currentUser || isAdmin);
 
   const navBtnClass = (isActive: boolean) =>
     `px-2.5 lg:px-3 h-8 lg:h-10 inline-flex items-center text-xs font-semibold uppercase tracking-wider transition whitespace-nowrap cursor-pointer border-b-2 ${isActive
@@ -54,7 +49,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
     }`;
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && activePage !== 'home' && activePage !== 'archive') {
+    if (e.key === 'Enter' && activePage !== 'home') {
       onNavigatePage('home');
     }
   };
@@ -62,7 +57,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   return (
     <header className="bg-[#0d0d0f] text-white border-b border-[#262830] sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
-        {/* Left: Official POBO Logo + Divider + Matchday Arena + Nav */}
+        {/* Left: Official POBO Logo + Divider + Matchday Arena + Nav (Archive is inside Akun Saya) */}
         <div className="flex items-center gap-4 shrink-0">
           <div className="flex items-center gap-3">
             <PoboLogo size="sm" variant="light" onClick={() => onNavigatePage('home')} />
@@ -80,20 +75,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {copy.navEvents}
             </button>
-            {canViewArchive && (
-              <button
-                type="button"
-                onClick={() => onNavigatePage('archive')}
-                className={navBtnClass(activePage === 'archive')}
-              >
-                {copy.navArchive}
-              </button>
-            )}
             {currentUser && (
               <button
                 type="button"
                 onClick={() => onNavigatePage('user')}
-                className={navBtnClass(activePage === 'user')}
+                className={navBtnClass(activePage === 'user' || activePage === 'archive')}
               >
                 {copy.navMyAccount}
               </button>
@@ -135,33 +121,16 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           </div>
         </div>
 
-        {/* Right: Sharp Segmented Switchers + Theme Toggle + Auth */}
+        {/* Right: Language Switcher ONLY (ID | EN) + Theme Toggle + Auth */}
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {/* Region Switcher (ID | SG | MY) on sm+ top bar (moved to mobile utility strip on < sm to avoid narrow-phone overflow) */}
-          <div className="hidden sm:flex items-center border border-[#2c2e38] bg-[#16171b]">
+          {/* Language Switcher (ID | EN) */}
+          <div className="hidden sm:flex items-center border border-[#2c2e38] bg-[#16171b]" aria-label="Language">
             <span
               className="inline-flex items-center justify-center px-2.5 h-10 border-r border-[#2c2e38] text-[#8e909c]"
-              title="Region"
+              title={activeLang === 'en' ? 'Language' : 'Bahasa'}
             >
               <Globe className="w-3.5 h-3.5 text-[#8e909c]" strokeWidth={1.75} />
             </span>
-            {SUPPORTED_COUNTRIES.map(code => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => handleSwitchCountry(code)}
-                className={`min-w-[36px] h-10 px-2.5 text-xs font-semibold uppercase transition-colors cursor-pointer ${activeCountry === code
-                    ? 'bg-white text-[#0d0d0f]'
-                    : 'text-[#b4b4bc] hover:text-white'
-                  }`}
-              >
-                {code.toUpperCase()}
-              </button>
-            ))}
-          </div>
-
-          {/* Language Switcher (ID | EN) matching POBO ID|EN|中文 segmented block */}
-          <div className="hidden sm:flex items-center border border-[#2c2e38] bg-[#16171b]">
             {(['id', 'en'] as const).map(l => (
               <button
                 key={l}
@@ -177,7 +146,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             ))}
           </div>
 
-          {/* Light / Dark Content Area Toggle matching POBO tracking site */}
+          {/* Light / Dark Content Area Toggle */}
           <button
             type="button"
             onClick={toggleContentTheme}
@@ -292,20 +261,11 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {copy.navEvents}
             </button>
-            {canViewArchive && (
-              <button
-                type="button"
-                onClick={() => onNavigatePage('archive')}
-                className={navBtnClass(activePage === 'archive')}
-              >
-                {copy.navArchive}
-              </button>
-            )}
             {currentUser && (
               <button
                 type="button"
                 onClick={() => onNavigatePage('user')}
-                className={navBtnClass(activePage === 'user')}
+                className={navBtnClass(activePage === 'user' || activePage === 'archive')}
               >
                 {copy.navMyAccount}
               </button>
@@ -321,28 +281,15 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             )}
           </nav>
 
+          {/* Mobile Language Switcher ONLY (ID | EN) */}
           <div className="flex sm:hidden items-center gap-1.5 shrink-0">
-            <div className="flex items-center border border-[#2c2e38] bg-[#16171b]" aria-label="Region">
-              {SUPPORTED_COUNTRIES.map(code => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => handleSwitchCountry(code)}
-                  className={`px-2 h-7 text-[10px] font-bold uppercase cursor-pointer transition-colors ${activeCountry === code ? 'bg-white text-[#0d0d0f]' : 'text-[#b4b4bc]'
-                    }`}
-                >
-                  {code.toUpperCase()}
-                </button>
-              ))}
-            </div>
-
             <div className="flex items-center border border-[#2c2e38] bg-[#16171b]" aria-label="Language">
               {(['id', 'en'] as const).map(l => (
                 <button
                   key={l}
                   type="button"
                   onClick={() => handleChangeLang(l)}
-                  className={`px-2 h-7 text-[10px] font-bold uppercase cursor-pointer transition-colors ${activeLang === l ? 'bg-white text-[#0d0d0f]' : 'text-[#b4b4bc]'
+                  className={`px-2.5 h-7 text-[10px] font-bold uppercase cursor-pointer transition-colors ${activeLang === l ? 'bg-white text-[#0d0d0f]' : 'text-[#b4b4bc]'
                     }`}
                 >
                   {l.toUpperCase()}

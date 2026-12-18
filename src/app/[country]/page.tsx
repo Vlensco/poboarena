@@ -39,14 +39,14 @@ export default function CountryHomePage() {
     }
   }, [navigateToPage]);
 
-  const countryEvents = state.eventsList.filter(e => (e.country || 'id') === routeCountry);
-  if (!isEventsLoaded && countryEvents.length === 0) {
+  const allEvents = state.eventsList;
+  if (!isEventsLoaded && allEvents.length === 0) {
     return <HomePageSkeleton withHeader />;
   }
   const activeCountryEvent =
-    countryEvents.find(e => e.id === state.currentEvent.id && e.status !== 'completed') ||
-    countryEvents.find(e => e.status !== 'completed') ||
-    countryEvents[0] ||
+    allEvents.find(e => e.id === state.currentEvent.id && e.status !== 'completed') ||
+    allEvents.find(e => e.status !== 'completed') ||
+    allEvents[0] ||
     state.currentEvent;
 
   return (
@@ -54,7 +54,7 @@ export default function CountryHomePage() {
       country={routeCountry}
       lang={lang}
       event={activeCountryEvent}
-      eventsList={countryEvents}
+      eventsList={allEvents}
       onSelectEvent={handleSelectEvent}
       onJoinEvent={openEventPopup}
       onOpenEventPopup={openEventPopup}

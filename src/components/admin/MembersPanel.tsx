@@ -5,9 +5,11 @@ import { Search } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { FEATURES } from '@/lib/features';
 import { useLeaderboard } from '@/lib/useLeaderboard';
-import { POSITION_LABEL } from '@/lib/capacity';
+import { POSITION_LABEL, POSITIONS } from '@/lib/capacity';
+import { SHIRT_SIZES, type Position } from '@/types';
 import { AdminTableSkeleton } from '../PoboSkeleton';
 import { AdminDetailModal, type AdminModalTarget } from './AdminDetailModal';
+import { AdminFilterDropdown } from './AdminFilterDropdown';
 import { Avatar, Card, EmptyState, Pill, SectionHeader, inputCls, tdCls, thCls } from './ui';
 
 /** Every member with their full sign-up data; click any row to inspect full profile & payment history modal. */
@@ -15,6 +17,11 @@ export const MembersPanel: React.FC = () => {
   const { adminRecap, loadAdminRecap } = usePoboApp();
   const { rows: board } = useLeaderboard(FEATURES.pointsSystem);
   const [q, setQ] = useState('');
+  const [posFilter, setPosFilter] = useState<'all' | Position>('all');
+  const [shirtFilter, setShirtFilter] = useState<string>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftPos, setDraftPos] = useState<'all' | Position>('all');
+  const [draftShirt, setDraftShirt] = useState<string>('all');
   const [detailTarget, setDetailTarget] = useState<AdminModalTarget | null>(null);
   useEffect(() => {
     void loadAdminRecap();
@@ -23,16 +30,67 @@ export const MembersPanel: React.FC = () => {
   const members = adminRecap?.members || [];
   const regs = adminRecap?.registrations || [];
   const needle = q.trim().toLowerCase();
-  const list = members.filter(m => !needle || [m.name, m.email, m.wa, m.address].some(v => v?.toLowerCase().includes(needle)));
+  const list = members.filter(
+    m =>
+      (posFilter === 'all' || m.position === posFilter) &&
+      (shirtFilter === 'all' || (m.shirtSize || '').toUpperCase() === shirtFilter) &&
+      (!needle || [m.name, m.email, m.wa, m.address].some(v => v?.toLowerCase().includes(needle)))
+  );
   const statsOf = (id: string) => board?.find(r => `mem-${r.memberId}` === id);
 
   return (
     <div>
       <SectionHeader title={`Member (${members.length})`} subtitle="Data lengkap pendaftar. Klik baris mana saja untuk membuka detail profil, tiket, dan riwayat pembayaran." />
-      <div className="relative mb-4 max-w-md">
-        <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-        <label htmlFor="m-search" className="sr-only">Cari member</label>
-        <input id="m-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama, email, WA, domisili" className={`${inputCls} pl-9`} />
+      <div className="flex flex-wrap items-center gap-2.5 mb-4">
+        <AdminFilterDropdown
+          open={filterOpen}
+          onOpenChange={open => {
+            if (open) {
+              setDraftPos(posFilter);
+              setDraftShirt(shirtFilter);
+            }
+            setFilterOpen(open);
+          }}
+          title="Filter Member"
+          activeCount={(posFilter !== 'all' ? 1 : 0) + (shirtFilter !== 'all' ? 1 : 0)}
+          chips={[
+            ...(posFilter !== 'all' ? [{ label: `Posisi: ${POSITION_LABEL[posFilter]}`, onRemove: () => setPosFilter('all') }] : []),
+            ...(shirtFilter !== 'all' ? [{ label: `Baju: ${shirtFilter}`, onRemove: () => setShirtFilter('all') }] : []),
+          ]}
+          onSave={() => {
+            setPosFilter(draftPos);
+            setShirtFilter(draftShirt);
+            setFilterOpen(false);
+          }}
+          onReset={() => {
+            setPosFilter('all');
+            setShirtFilter('all');
+            setDraftPos('all');
+            setDraftShirt('all');
+            setFilterOpen(false);
+          }}
+        >
+          <div>
+            <label htmlFor="m-pos" className="block text-[11px] font-medium text-zinc-500 mb-1">Posisi</label>
+            <select id="m-pos" value={draftPos} onChange={e => setDraftPos(e.target.value as 'all' | Position)} className={inputCls}>
+              <option value="all">Semua posisi</option>
+              {POSITIONS.map(p => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="m-shirt" className="block text-[11px] font-medium text-zinc-500 mb-1">Ukuran Baju</label>
+            <select id="m-shirt" value={draftShirt} onChange={e => setDraftShirt(e.target.value)} className={inputCls}>
+              <option value="all">Semua ukuran</option>
+              {SHIRT_SIZES.map(sz => <option key={sz} value={sz}>{sz}</option>)}
+            </select>
+          </div>
+        </AdminFilterDropdown>
+
+        <div className="relative flex-1 min-w-[200px] max-w-md">
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <label htmlFor="m-search" className="sr-only">Cari member</label>
+          <input id="m-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama, email, WA, domisili" className={`${inputCls} pl-9`} />
+        </div>
       </div>
       {!adminRecap ? (
         <AdminTableSkeleton rows={6} cols={6} />

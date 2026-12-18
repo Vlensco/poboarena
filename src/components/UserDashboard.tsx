@@ -22,8 +22,10 @@ import {
 } from '../types';
 import { usePoboApp } from '../context/PoboContext';
 import { formatEventPrice, getCopy } from '../lib/i18n';
+import { getAvailablePositions, getTotalCapacity, isEventCompletelyFull } from '../lib/capacity';
 import { MidtransModal } from './MidtransModal';
 import { TicketQr } from './TicketQr';
+import { buildGoogleMapsUrl } from '../lib/maps';
 import { ScrollReveal } from './ScrollAnimations';
 
 interface UserDashboardProps {
@@ -107,7 +109,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
 
   const joinedEvents = allAvailableEvents.filter(e => isMemberJoinedEvent(e));
   const openEvents = allAvailableEvents.filter(
-    e => e.status !== 'completed' && !isMemberJoinedEvent(e)
+    e => e.status === 'open' && !isMemberJoinedEvent(e) && !isEventCompletelyFull(e)
   );
 
   const userTransactions = transactions.filter(
@@ -124,13 +126,16 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   };
 
   const handleStartJoinPayment = (evt: MatchdayEvent) => {
-    const evtConfirmed = evt.confirmed || [];
-    const evtQuota = (evt.maxOutfield || 36) + (evt.maxGk || 0);
-    const isFull = evtConfirmed.length >= evtQuota;
+    if (isEventCompletelyFull(evt)) {
+      onNotify('error', 'Kuota event ini sudah penuh, tidak bisa bergabung.', 'Kuota Penuh');
+      return;
+    }
+    const avail = getAvailablePositions(evt);
+    const chosen = avail.includes(selectedPosition) ? selectedPosition : avail[0] || account.position || 'FORWARD';
     setPendingJoinPayment({
       event: evt,
-      position: selectedPosition || account.position || 'FORWARD',
-      isWaitlist: isFull,
+      position: chosen,
+      isWaitlist: false,
     });
   };
 
@@ -289,20 +294,16 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                         <div className="space-y-2.5 min-w-0">
                           <span
                             className={`pobo-mono text-[10px] font-bold uppercase tracking-[0.16em] px-2.5 py-0.5 inline-block border ${
-                              waitingIndex >= 0 && !confirmedPlayer
-                                ? 'bg-[var(--pobo-warning-soft)] text-[var(--pobo-warning)] border-[var(--pobo-warning-border)]'
-                                : evt.status === 'completed'
-                                  ? 'bg-[var(--pobo-surface)] text-[var(--pobo-ink-muted)] border-[var(--pobo-border)]'
-                                  : 'bg-[var(--pobo-success-soft)] text-[var(--pobo-success)] border-[var(--pobo-success-border)]'
+                              evt.status === 'completed'
+                                ? 'bg-[var(--pobo-surface)] text-[var(--pobo-ink-muted)] border-[var(--pobo-border)]'
+                                : 'bg-[var(--pobo-success-soft)] text-[var(--pobo-success)] border-[var(--pobo-success-border)]'
                             }`}
                           >
-                            {waitingIndex >= 0 && !confirmedPlayer
-                              ? `Waiting List #${waitingIndex + 1}`
-                              : evt.status === 'completed'
-                                ? copy.completedArchive
-                                : lang === 'en'
-                                  ? 'Confirmed E-Ticket'
-                                  : 'E-Ticket Terkonfirmasi'}
+                            {evt.status === 'completed'
+                              ? copy.completedArchive
+                              : lang === 'en'
+                                ? 'Confirmed E-Ticket'
+                                : 'E-Ticket Terkonfirmasi'}
                           </span>
 
                           <h3 className="pobo-display text-lg font-bold uppercase text-[var(--pobo-ink)] leading-snug">
@@ -326,16 +327,38 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                             </span>
                             <span className="flex items-center gap-1.5">
                               <MapPin
-                                className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]"
+                                className="w-3.5 h-3.5 text-[#ed3237]"
                                 strokeWidth={1.75}
                               />
-                              {evt.venue}
+                              <a
+                                href={buildGoogleMapsUrl(evt)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:text-[#ed3237] underline decoration-dotted"
+                              >
+                                {evt.venue}
+                              </a>
                             </span>
                           </div>
                         </div>
 
                         <div className="flex flex-col items-center gap-1.5 shrink-0">
-                          {ticket && <TicketQr code={ticketCode} checkedInAt={ticket.checkedInAt} />}
+                          {ticket && (
+                            <TicketQr
+                              code={ticketCode}
+                              memberName={account.name}
+                              memberPhone={account.wa}
+                              eventTitle={evt.title}
+                              eventDate={evt.date}
+                              eventTime={evt.time}
+                              venue={evt.venue}
+                              positionLabel={confirmedPlayer?.position || account.position}
+                              checkedInAt={ticket.checkedInAt}
+                              expired={evt.status === 'completed' || evt.status === 'closed'}
+                              showDownloadButton
+                              onDownloaded={() => onNotify('success', 'Tiket QR berhasil diunduh untuk akses offline.', 'Download QR')}
+                            />
+                          )}
                           {ticket && <button
                             type="button"
                             onClick={() => handleCopyTicket(ticketCode)}
@@ -462,7 +485,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {openEvents.map(evt => {
-                const evtQuota = (evt.maxOutfield || 36) + (evt.maxGk || 0);
+                const evtQuota = getTotalCapacity(evt);
                 const evtJoined = (evt.confirmed || []).length;
                 const isWorkshop = evt.category === 'workshop' || evt.category === 'community';
 
@@ -472,7 +495,6 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                       <div className="p-5 space-y-2.5">
                         <div className="flex items-center justify-between pobo-mono text-[11px]">
                           <span className="font-bold text-[var(--pobo-ink-muted)] uppercase tracking-wider">
-                            [{(evt.country || activeCountry).toUpperCase()}]{' '}
                             {isWorkshop ? 'Workshop' : 'Matchday'}
                           </span>
                           <span className="font-bold text-[var(--pobo-accent-ink)]">
@@ -576,7 +598,8 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
           amount={pendingJoinPayment.event.price || 50000}
           eventId={pendingJoinPayment.event.id}
           eventTitle={pendingJoinPayment.event.title}
-          isWaitlist={pendingJoinPayment.isWaitlist}
+          event={pendingJoinPayment.event}
+          isWaitlist={false}
           country={pendingJoinPayment.event.country || activeCountry}
           lang={lang}
           initialPosition={pendingJoinPayment.position}

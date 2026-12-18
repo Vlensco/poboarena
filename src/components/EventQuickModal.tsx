@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Calendar,
   Clock,
+  ExternalLink,
   Link2,
   MapPin,
   ShieldCheck,
@@ -13,8 +14,20 @@ import {
 } from 'lucide-react';
 import { CountryCode, LocaleLang, MatchdayEvent, Position, UserAccount } from '../types';
 import { getAutoEventBannerUrl } from '../data/initialData';
-import { isSeminarEvent, isTeamTournament } from '../lib/capacity';
+import {
+  getAvailablePositions,
+  getPositionCounts,
+  getRemainingForPosition,
+  getTotalCapacity,
+  isEventCompletelyFull,
+  isSeminarEvent,
+  isTeamTournament,
+  POSITION_LABEL,
+  POSITIONS,
+  serverCapacity,
+} from '../lib/capacity';
 import { formatEventPrice, getCategoryLabel, getCopy } from '../lib/i18n';
+import { buildGoogleMapsUrl } from '../lib/maps';
 import { usePoboApp } from '../context/PoboContext';
 import { MemberOtpAuth, type OtpLoginResult } from './MemberOtpAuth';
 import { type RegistrationOrGooglePayload } from './LoginModal';
@@ -117,7 +130,12 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
 
   useEffect(() => {
     if (!event) return;
-    setSelectedPosition(currentUser?.position || 'FORWARD');
+    const avail = getAvailablePositions(event);
+    const defaultPos =
+      currentUser?.position && avail.includes(currentUser.position)
+        ? currentUser.position
+        : avail[0] || currentUser?.position || 'FORWARD';
+    setSelectedPosition(defaultPos);
     setTeamName('');
     setIsJoiningTeam(false);
     const cleanedInvite = (initialInviteCode || '').trim().toUpperCase();
@@ -142,16 +160,19 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
   const waiting = event.waiting || [];
   const maxTeams = event.maxTeams || 4;
   const teamsCount = (event.registeredTeams || []).length;
+  const posCounts = getPositionCounts(confirmed);
   const outfieldCount = confirmed.filter(p => p.position !== 'GK').length;
-  const gkCount = confirmed.filter(p => p.position === 'GK').length;
+  const gkCount = posCounts.GK;
   const maxOutfield = event.maxOutfield || (isSeminar ? 50 : 36);
   const maxGk = isSeminar ? 0 : (event.maxGk ?? 4);
-  const totalQuota = isSeminar ? event.maxParticipants || maxOutfield : maxOutfield + maxGk;
+  const totalQuota = getTotalCapacity(event);
   const quotaPct = isTournament
     ? Math.min(100, Math.round((teamsCount / Math.max(1, maxTeams)) * 100))
     : Math.min(100, Math.round((confirmed.length / Math.max(1, totalQuota)) * 100));
-  const isFull = isTournament ? teamsCount >= maxTeams : confirmed.length >= totalQuota;
+  const isFull = isTournament ? teamsCount >= maxTeams : isEventCompletelyFull(event, posCounts);
+  const isSelectedPosFull = !isSeminar && !isTournament && serverCapacity(event, posCounts, selectedPosition);
   const isCompleted = event.status === 'completed';
+  const isClosed = event.status === 'closed';
 
   const isJoined = Boolean(
     currentUser &&
@@ -276,11 +297,21 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                 <Clock className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
                 {event.time}
               </span>
-              <span className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[var(--pobo-ink-muted)]" strokeWidth={1.75} />
-                {event.venue}
-              </span>
+              <a
+                href={buildGoogleMapsUrl(event)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 text-[var(--pobo-ink)] hover:text-[#ed3237] underline decoration-dotted underline-offset-2"
+                title="Buka di Google Maps"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#ed3237] shrink-0" strokeWidth={1.75} />
+                <span>{event.venue}</span>
+                <ExternalLink className="w-3 h-3 shrink-0" strokeWidth={1.75} />
+              </a>
             </div>
+            {event.venueAddress && (
+              <p className="text-[11px] text-[var(--pobo-ink-muted)] leading-snug">{event.venueAddress}</p>
+            )}
 
             {/* Quota Counter Strictly BELOW Image */}
             <div className="pobo-subsurface p-3 space-y-1.5">
@@ -359,6 +390,27 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                 <span>{isSeminar ? copy.ctaMyTicket : copy.ctaViewSquad}</span>
                 <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
+            </div>
+          ) : isClosed || isFull ? (
+            <div className="pobo-subsurface border-l-[3px] border-l-[#ed3237] p-4 space-y-2 text-xs">
+              <p className="font-bold text-[var(--pobo-ink)] uppercase pobo-mono">
+                {isClosed
+                  ? lang === 'en'
+                    ? 'Registration Closed'
+                    : 'Pendaftaran Ditutup'
+                  : lang === 'en'
+                    ? 'Event Quota Full'
+                    : 'Kuota Event Sudah Penuh'}
+              </p>
+              <p className="text-[var(--pobo-ink-muted)]">
+                {isClosed
+                  ? lang === 'en'
+                    ? 'Registration for this event is closed.'
+                    : 'Pendaftaran untuk event ini sudah ditutup oleh panitia.'
+                  : lang === 'en'
+                    ? 'All slots for this event have been filled. Registration is no longer available.'
+                    : 'Seluruh slot event ini sudah terisi penuh sehingga tidak dapat mendaftar.'}
+              </p>
             </div>
           ) : isTournament ? (
             /* TEAM TOURNAMENT FLOW: Register Team (Captain) OR Join via Captain Invite Link */
@@ -573,8 +625,8 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
               </div>
 
               {!isSeminar ? (
-                <div>
-                  <label className="block pobo-mono text-[11px] uppercase tracking-wider font-semibold text-[var(--pobo-ink)] mb-1">
+                <div className="space-y-2">
+                  <label className="block pobo-mono text-[11px] uppercase tracking-wider font-semibold text-[var(--pobo-ink)]">
                     {copy.quickPopupPositionLabel}
                   </label>
                   <select
@@ -582,11 +634,51 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                     onChange={e => setSelectedPosition(e.target.value as Position)}
                     className="w-full pobo-input p-2.5 text-xs"
                   >
-                    <option value="FORWARD">Forward</option>
-                    <option value="MIDFIELD">Midfielder</option>
-                    <option value="BACK">Defender</option>
-                    <option value="GK">GK</option>
+                    {POSITIONS.map(pos => {
+                      const rem = getRemainingForPosition(event, posCounts, pos);
+                      const fullPos = serverCapacity(event, posCounts, pos);
+                      const label =
+                        pos === 'FORWARD'
+                          ? 'Forward (Depan / Penyerang)'
+                          : pos === 'MIDFIELD'
+                            ? 'Midfielder (Tengah)'
+                            : pos === 'BACK'
+                              ? 'Defender (Belakang)'
+                              : 'Goalkeeper (GK)';
+                      return (
+                        <option key={pos} value={pos} disabled={fullPos}>
+                          {label} — {fullPos ? 'Penuh' : `${rem} slot tersisa`}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {event.roleQuota && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+                      {POSITIONS.map(pos => {
+                        const filled = posCounts[pos] || 0;
+                        const max = event.roleQuota?.[pos] ?? 0;
+                        const fullPos = filled >= max;
+                        return (
+                          <div
+                            key={pos}
+                            className={`px-2 py-1 border text-[10px] pobo-mono flex items-center justify-between ${
+                              fullPos
+                                ? 'bg-[var(--pobo-danger-soft)] border-[var(--pobo-danger-border)] text-[var(--pobo-danger)]'
+                                : 'bg-[var(--pobo-bg)] border-[var(--pobo-border)] text-[var(--pobo-ink)]'
+                            }`}
+                          >
+                            <span>{POSITION_LABEL[pos]}</span>
+                            <b>{fullPos ? 'PENUH' : `${filled}/${max}`}</b>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {isSelectedPosFull && (
+                    <p className="text-xs font-semibold text-[var(--pobo-danger)]">
+                      Kuota posisi {POSITION_LABEL[selectedPosition]} sudah habis. Pilih posisi lain yang masih tersedia.
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p className="text-[11px] text-[var(--pobo-ink-muted)]">
@@ -596,17 +688,31 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
 
               <button
                 type="button"
+                disabled={isFull || isSelectedPosFull}
                 onClick={() => {
+                  if (isFull || isSelectedPosFull) {
+                    onNotify(
+                      'error',
+                      isFull
+                        ? 'Kuota event sudah penuh.'
+                        : `Kuota posisi ${POSITION_LABEL[selectedPosition]} sudah habis.`,
+                      'Kuota Penuh'
+                    );
+                    return;
+                  }
                   const targetEvt = event;
                   const chosenPos = isSeminar ? 'FORWARD' : selectedPosition;
                   handleCloseAll();
                   onProceedToPayment(targetEvt, chosenPos);
                 }}
-                className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>
-                  {isFull ? copy.ctaWaitlist : copy.quickPopupContinuePay} (
-                  {formatEventPrice(event.price, evtCountry)})
+                  {isFull
+                    ? 'Kuota Event Penuh'
+                    : isSelectedPosFull
+                      ? `Kuota ${POSITION_LABEL[selectedPosition]} Habis`
+                      : `${copy.quickPopupContinuePay} (${formatEventPrice(event.price, evtCountry)})`}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
               </button>
