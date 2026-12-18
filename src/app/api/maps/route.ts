@@ -8,6 +8,7 @@ import {
   type SearchPlaceCandidate,
 } from '@/lib/maps';
 import { getGoogleTileSession } from '@/lib/googleTiles';
+import { GOOGLE_SEARCH_DAILY, GOOGLE_TILES_DAILY, hasDaily, takeDaily } from '@/lib/dailyCap';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,7 @@ async function searchGooglePlaces(
 ): Promise<SearchPlaceCandidate[]> {
   const apiKey = (process.env.GOOGLE_MAPS_API_KEY || '').trim();
   if (!apiKey) return [];
+  if (!takeDaily('google-search', GOOGLE_SEARCH_DAILY)) return []; // over today's cap: fall back to ArcGIS/OSM
   // Places API (New) Text Search — the same index the Google Maps app searches.
   const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
     method: 'POST',
@@ -325,7 +327,7 @@ export async function GET(req: NextRequest) {
   const action = (req.nextUrl.searchParams.get('action') || 'search').trim();
 
   if (action === 'tiles') {
-    const provider = (await getGoogleTileSession()) ? 'google' : 'osm';
+    const provider = hasDaily('google-tiles', GOOGLE_TILES_DAILY) && (await getGoogleTileSession()) ? 'google' : 'osm';
     return NextResponse.json({ ok: true, provider });
   }
 

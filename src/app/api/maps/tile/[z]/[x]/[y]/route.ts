@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readSession, unauthorized } from '@/lib/session';
 import { getGoogleTileSession, googleTileUrl } from '@/lib/googleTiles';
+import { GOOGLE_TILES_DAILY, takeDaily } from '@/lib/dailyCap';
 
 export const runtime = 'nodejs';
 
@@ -15,6 +16,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ z: string; 
   const max = 2 ** z;
   if (![z, x, y].every(Number.isInteger) || z < 4 || z > 19 || x < 0 || y < 0 || x >= max || y >= max) {
     return new NextResponse('Bad tile', { status: 400 });
+  }
+  // Over today's cap: serve the free OSM tile instead of a paid Google one.
+  if (!takeDaily('google-tiles', GOOGLE_TILES_DAILY)) {
+    return NextResponse.redirect(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`);
   }
   const session = await getGoogleTileSession();
   if (!session) return new NextResponse('Tiles unavailable', { status: 503 });
