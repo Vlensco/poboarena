@@ -206,6 +206,8 @@ export function rankAndDedupePlaces(
     const duplicate = deduped.some(existing => {
       const distKm = approxDistanceKm(existing.lat, existing.lng, item.lat, item.lng);
       const exName = existing.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      // Areas (cities/districts) from different providers have different centroids: same name within 50km = same place.
+      if (!item.isPoi && !existing.isPoi && exName === normName && distKm < 50) return true;
       return distKm < 0.12 && (exName === normName || exName.includes(normName) || normName.includes(exName));
     });
     if (!duplicate) {

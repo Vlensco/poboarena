@@ -99,3 +99,14 @@ test('rankAndDedupePlaces filters out foreign noise and puts exact Indonesian PO
   assert.equal(ranked[0].name, 'Guard Arena');
   assert.equal(ranked.some(r => r.name.includes('Coast Guard')), false);
 });
+
+test('rankAndDedupePlaces collapses same-name areas from different providers', () => {
+  const area = (lat: number, lng: number, address: string) => ({
+    name: 'Batam', address, lat, lng, mapUrl: 'https://maps.google.com', countryCode: 'ID', isPoi: false,
+  });
+  const ranked = rankAndDedupePlaces(
+    [area(1.1287, 104.0403, 'Kepulauan Riau'), area(1.1493, 104.0249, 'Batam, Riau'), area(0.9605, 104.0689, 'Kepulauan Riau')],
+    'guard batam'
+  );
+  assert.equal(ranked.length, 1);
+});

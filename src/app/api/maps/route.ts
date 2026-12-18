@@ -37,35 +37,49 @@ async function searchGooglePlaces(
 ): Promise<SearchPlaceCandidate[]> {
   const apiKey = (process.env.GOOGLE_MAPS_API_KEY || '').trim();
   if (!apiKey) return [];
-  const url =
-    `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(q)}` +
-    `&language=id&region=${encodeURIComponent(country)}` +
-    `&location=${biasLat},${biasLng}&radius=50000&key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(url, { cache: 'no-store' });
-  if (!res.ok) return [];
+  // Places API (New) Text Search — the same index the Google Maps app searches.
+  const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location,places.googleMapsUri',
+    },
+    body: JSON.stringify({
+      textQuery: q,
+      languageCode: 'id',
+      regionCode: country.toUpperCase(),
+      pageSize: 8,
+      locationBias: { circle: { center: { latitude: biasLat, longitude: biasLng }, radius: 50000 } },
+    }),
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    console.error('[maps] Google Places error', res.status, (await res.text().catch(() => '')).slice(0, 300));
+    return [];
+  }
   const data = (await res.json().catch(() => null)) as {
-    status?: string;
-    results?: Array<{
-      name?: string;
-      formatted_address?: string;
-      geometry?: { location?: { lat?: number; lng?: number } };
+    places?: Array<{
+      displayName?: { text?: string };
+      formattedAddress?: string;
+      location?: { latitude?: number; longitude?: number };
+      googleMapsUri?: string;
     }>;
   } | null;
-  if (!data?.results?.length) return [];
-  return data.results
-    .slice(0, 8)
+  if (!data?.places?.length) return [];
+  return data.places
     .map((item, idx) => {
-      const lat = Number(item.geometry?.location?.lat);
-      const lng = Number(item.geometry?.location?.lng);
+      const lat = Number(item.location?.latitude);
+      const lng = Number(item.location?.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-      const name = String(item.name || '').trim() || q;
-      const address = String(item.formatted_address || '').trim() || name;
+      const name = String(item.displayName?.text || '').trim() || q;
+      const address = String(item.formattedAddress || '').trim() || name;
       return {
         name,
         address,
         lat,
         lng,
-        mapUrl: buildGoogleMapsUrl({ venueLat: lat, venueLng: lng }),
+        mapUrl: item.googleMapsUri || buildGoogleMapsUrl({ venueLat: lat, venueLng: lng }),
         countryCode: country.toUpperCase(),
         isPoi: true,
         providerScore: 120 - idx * 3,
@@ -74,19 +88,51 @@ async function searchGooglePlaces(
     .filter((x): x is NonNullable<typeof x> => x !== null);
 }
 
-async function searchArcgis(
+const ARCGIS_BASE = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer';
+
+// Autocomplete-style search: matches partial venue names ("guard batam" -> "Guard Arena") like Google does.
+async function searchArcgisSuggest(
   q: string,
   biasLat: number,
   biasLng: number,
   country: string
 ): Promise<SearchPlaceCandidate[]> {
   const iso3 = COUNTRY_ISO3[country] || 'IDN';
+  const res = await fetch(
+    `${ARCGIS_BASE}/suggest?text=${encodeURIComponent(q)}&countryCode=${iso3}` +
+      `&location=${biasLng},${biasLat}&maxSuggestions=6&f=json`,
+    { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' }, cache: 'no-store' }
+  );
+  if (!res.ok) return [];
+  const data = (await res.json().catch(() => null)) as {
+    suggestions?: Array<{ text?: string; magicKey?: string; isCollection?: boolean }>;
+  } | null;
+  const picks = (data?.suggestions || []).filter(s => s.magicKey && s.text && !s.isCollection);
+  const resolved = await Promise.all(
+    picks.map((s, idx) =>
+      searchArcgis(String(s.text), biasLat, biasLng, country, String(s.magicKey))
+        .then(list => list.slice(0, 1).map(c => ({ ...c, isPoi: true, providerScore: 110 - idx * 4 })))
+        .catch(() => [])
+    )
+  );
+  return resolved.flat();
+}
+
+async function searchArcgis(
+  q: string,
+  biasLat: number,
+  biasLng: number,
+  country: string,
+  magicKey?: string
+): Promise<SearchPlaceCandidate[]> {
+  const iso3 = COUNTRY_ISO3[country] || 'IDN';
   const url =
-    `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates` +
+    `${ARCGIS_BASE}/findAddressCandidates` +
     `?SingleLine=${encodeURIComponent(q)}` +
+    (magicKey ? `&magicKey=${encodeURIComponent(magicKey)}` : '') +
     `&sourceCountry=${encodeURIComponent(iso3)}` +
     `&location=${biasLng},${biasLat}` +
-    `&maxLocations=8&outFields=PlaceName,Place_addr,Country,Addr_type&f=pjson`;
+    `&maxLocations=${magicKey ? 1 : 8}&outFields=PlaceName,Place_addr,Country,Addr_type&f=pjson`;
   const res = await fetch(url, {
     headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
     cache: 'no-store',
@@ -366,26 +412,22 @@ export async function GET(req: NextRequest) {
   // Prefer Google Places when configured; otherwise query ArcGIS + Nominatim + Photon in parallel within Indonesia/region.
   const googleResults = await searchGooglePlaces(q, biasLat, biasLng, country).catch(() => []);
   if (googleResults.length > 0) {
-    const ranked = rankAndDedupePlaces(googleResults, q, {
-      allowedCountries: [country.toUpperCase()],
-      biasLat,
-      biasLng,
-      limit: 6,
-    });
+    // Keep Google's own order so the list matches what Google Maps shows.
     return NextResponse.json({
       ok: true,
       source: 'google_places',
-      results: ranked.map(({ name, address, lat, lng, mapUrl }) => ({ name, address, lat, lng, mapUrl })),
+      results: googleResults.slice(0, 6).map(({ name, address, lat, lng, mapUrl }) => ({ name, address, lat, lng, mapUrl })),
     });
   }
 
-  const [arcgis, nominatim, photon] = await Promise.all([
+  const [suggested, arcgis, nominatim, photon] = await Promise.all([
+    searchArcgisSuggest(q, biasLat, biasLng, country).catch(() => []),
     searchArcgis(q, biasLat, biasLng, country).catch(() => []),
     searchNominatim(q, biasLat, biasLng, country).catch(() => []),
     searchPhoton(q, biasLat, biasLng, country).catch(() => []),
   ]);
 
-  const ranked = rankAndDedupePlaces([...arcgis, ...nominatim, ...photon], q, {
+  const ranked = rankAndDedupePlaces([...suggested, ...arcgis, ...nominatim, ...photon], q, {
     allowedCountries: [country.toUpperCase()],
     biasLat,
     biasLng,
