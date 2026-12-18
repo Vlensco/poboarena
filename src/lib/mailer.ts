@@ -192,3 +192,16 @@ export async function sendOtpEmail(params: {
     };
   }
 }
+
+/**
+ * Looks like a real OTP send (same result shape, similar delay) without emailing anything.
+ * Used when an email must not get a code (e.g. an admin email on the member flow, or an unknown
+ * admin login), so responses can't be used to discover which emails/usernames are admins.
+ */
+export async function simulateOtpSend(): Promise<SendOtpEmailResult> {
+  const cfg = resolveMailConfig();
+  await new Promise(r => setTimeout(r, 700 + Math.floor(Math.random() * 900)));
+  return cfg.configured
+    ? { sent: true, deliveryStatus: 'sent_via_smtp', provider: cfg.provider }
+    : { sent: false, deliveryStatus: 'simulation_mode', provider: 'simulation_mode' };
+}

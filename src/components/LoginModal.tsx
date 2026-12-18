@@ -59,8 +59,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   // Admin OTP-only states
   const [adminStep, setAdminStep] = useState<'email' | 'otp'>('email');
   const [adminIdentifier, setAdminIdentifier] = useState('');
-  const [adminId, setAdminId] = useState<number | null>(null);
-  const [adminMaskedEmail, setAdminMaskedEmail] = useState('');
+  const [adminLoginId, setAdminLoginId] = useState<string | null>(null);
   const [adminOtp, setAdminOtp] = useState('');
   const [adminPreviewCode, setAdminPreviewCode] = useState<string | null>(null);
   const [adminBusy, setAdminBusy] = useState(false);
@@ -99,8 +98,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         step?: string;
         admin?: boolean;
         profile?: AdminProfile;
-        adminId?: number;
-        maskedEmail?: string;
+        loginId?: string;
         previewCode?: string;
         error?: string;
       } | null;
@@ -113,12 +111,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         handleCloseAll();
         return;
       }
-      if (data.step === 'otp' && data.adminId) {
-        setAdminId(data.adminId);
-        setAdminMaskedEmail(data.maskedEmail || '');
+      if (data.step === 'otp' && data.loginId) {
+        setAdminLoginId(data.loginId);
         setAdminPreviewCode(data.previewCode || null);
         setAdminStep('otp');
-        onNotify('info', `Kode OTP dikirim ke ${data.maskedEmail || 'email admin'}.`, 'OTP Admin');
+        onNotify('info', 'Jika akun admin terdaftar, kode OTP 6 digit sudah dikirim ke email admin.', 'OTP Admin');
       }
     } catch {
       setAdminError('Gagal menghubungi server.');
@@ -129,14 +126,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const verifyAdminOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adminId) return;
+    if (!adminLoginId) return;
     setAdminBusy(true);
     setAdminError(null);
     try {
       const res = await fetch('/api/admin/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'verify_otp', adminId, code: adminOtp.trim() }),
+        body: JSON.stringify({ action: 'verify_otp', loginId: adminLoginId, code: adminOtp.trim() }),
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -296,7 +293,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             ) : (
               <form onSubmit={verifyAdminOtp} className="space-y-4 pt-1">
                 <p className="text-xs text-[var(--pobo-ink-muted)]">
-                  Masukkan kode OTP 6 digit yang dikirim ke <b>{adminMaskedEmail || 'email admin'}</b>.
+                  Jika akun admin terdaftar, kode OTP 6 digit sudah dikirim ke email admin. Masukkan kodenya di bawah.
                 </p>
 
                 {adminPreviewCode && (

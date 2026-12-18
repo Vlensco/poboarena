@@ -1,7 +1,8 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { adminRowToProfile, getAdminSession, maskEmailAddress, type AdminRow } from '@/lib/adminAuth';
-import { sendOtpEmail } from '@/lib/mailer';
+import { adminRowToProfile, getAdminSession, type AdminRow } from '@/lib/adminAuth';
+import { sendOtpEmail, simulateOtpSend } from '@/lib/mailer';
 import { emailOtpStore, generateOtpCode } from '@/lib/otpStore';
 import { clearSession, setSession } from '@/lib/session';
 
@@ -22,19 +23,19 @@ export async function POST(req: NextRequest) {
     username?: string;
     email?: string;
     identifier?: string;
-    adminId?: number;
+    loginId?: string;
     code?: string;
   };
   const action = body.action || 'login';
   const pool = await db();
 
   if (action === 'verify_otp') {
-    const adminId = Number(body.adminId || 0);
+    const loginId = String(body.loginId || '');
     const code = String(body.code || '').replace(/\D/g, '').trim();
-    if (!adminId || code.length !== 6) {
+    if (!/^[a-f0-9]{32}$/.test(loginId) || code.length !== 6) {
       return NextResponse.json({ ok: false, error: 'Masukkan kode OTP 6 digit.' }, { status: 400 });
     }
-    const key = `admin-login:${adminId}`;
+    const key = `admin-login:${loginId}`;
     const record = emailOtpStore.get(key);
     if (!record) {
       return NextResponse.json({ ok: false, error: 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Minta kode baru.' }, { status: 400 });
@@ -53,9 +54,12 @@ export async function POST(req: NextRequest) {
     }
 
     emailOtpStore.delete(key);
-    const [rows] = await pool.query<AdminRow[]>('SELECT * FROM admins WHERE id=? AND is_active=1 LIMIT 1', [adminId]);
+    // Unknown identifiers get a record with no email: answer like a wrong code so nothing is revealed.
+    const [rows] = record.email
+      ? await pool.query<AdminRow[]>('SELECT * FROM admins WHERE LOWER(email)=LOWER(?) AND is_active=1 LIMIT 1', [record.email])
+      : [[] as AdminRow[]];
     if (!rows[0]) {
-      return NextResponse.json({ ok: false, error: 'Akun admin tidak aktif.' }, { status: 403 });
+      return NextResponse.json({ ok: false, error: 'Kode OTP tidak cocok.' }, { status: 401 });
     }
     const profile = adminRowToProfile(rows[0]);
     const res = NextResponse.json({ ok: true, admin: true, profile });
@@ -74,53 +78,43 @@ export async function POST(req: NextRequest) {
     [identifier, identifier]
   );
   const found = rows[0];
-  if (!found) {
-    await new Promise(r => setTimeout(r, 400));
-    return NextResponse.json(
-      { ok: false, error: 'Email atau username admin tidak terdaftar.' },
-      { status: 401 }
-    );
-  }
-  if (!found.is_active) {
-    return NextResponse.json(
-      { ok: false, error: 'Akun admin ini sedang dinonaktifkan oleh Superadmin.' },
-      { status: 403 }
-    );
-  }
-  if (!found.email || !found.email.includes('@')) {
-    return NextResponse.json({ ok: false, error: 'Email admin belum terdaftar. Hubungi Superadmin.' }, { status: 400 });
-  }
+  // Same answer whether or not the account exists / is active, so admin emails and usernames
+  // can't be discovered from this form. Only a real, active admin actually receives a code.
+  const target = found && found.is_active && found.email?.includes('@') ? found : null;
 
+  const now = Date.now();
+  for (const [k, rec] of emailOtpStore) {
+    if (k.startsWith('admin-login:') && rec.expiresAt < now) emailOtpStore.delete(k);
+  }
   const code = generateOtpCode();
-  const key = `admin-login:${found.id}`;
-  emailOtpStore.set(key, {
+  const loginId = crypto.randomBytes(16).toString('hex');
+  emailOtpStore.set(`admin-login:${loginId}`, {
     code,
-    email: found.email,
-    name: found.username,
-    expiresAt: Date.now() + OTP_TTL_MS,
+    email: target?.email || '',
+    name: target?.username || '',
+    expiresAt: now + OTP_TTL_MS,
     attempts: 0,
-    createdAt: Date.now(),
+    createdAt: now,
   });
 
-  const mail = await sendOtpEmail({
-    to: found.email,
-    name: `Admin ${found.username}`,
-    code,
-    isResend: action === 'resend_otp',
-  });
+  const mail = target
+    ? await sendOtpEmail({
+        to: target.email,
+        name: `Admin ${target.username}`,
+        code,
+        isResend: action === 'resend_otp',
+      })
+    : await simulateOtpSend();
 
   if (!mail.sent && mail.deliveryStatus === 'smtp_failed') {
-    return NextResponse.json(
-      { ok: false, error: `Gagal mengirim OTP ke email admin: ${mail.error || 'SMTP error'}` },
-      { status: 500 }
-    );
+    console.error('[admin login] OTP email failed:', mail.error);
+    return NextResponse.json({ ok: false, error: 'Gagal mengirim OTP. Coba lagi beberapa saat.' }, { status: 500 });
   }
 
   return NextResponse.json({
     ok: true,
     step: 'otp',
-    adminId: Number(found.id),
-    maskedEmail: maskEmailAddress(found.email),
+    loginId,
     deliveryStatus: mail.deliveryStatus,
     ...(mail.deliveryStatus === 'simulation_mode' || process.env.OTP_SHOW_PREVIEW_CODE === 'true'
       ? { previewCode: code }

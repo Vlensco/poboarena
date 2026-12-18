@@ -57,14 +57,8 @@ export async function POST(req: NextRequest) {
     const email = normalizeEmail(String(body.email || ''));
     if (!verifiedEmail || verifiedEmail !== email) return unauthorized('Verifikasi OTP email dulu.');
     if (await isAdminEmail(email)) {
-      const blocked = NextResponse.json(
-        {
-          ok: false,
-          error:
-            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan untuk login sebagai Member.',
-        },
-        { status: 403 }
-      );
+      // Defense in depth (verify already refuses admin emails); generic so it reveals nothing.
+      const blocked = unauthorized('Verifikasi OTP email dulu.');
       clearSession(blocked, 'otp');
       return blocked;
     }
@@ -108,14 +102,8 @@ export async function POST(req: NextRequest) {
     const email = normalizeEmail(String(body.email || ''));
     if (!verifiedEmail || verifiedEmail !== email) return unauthorized('Verifikasi OTP email dulu.');
     if (await isAdminEmail(email)) {
-      const blocked = NextResponse.json(
-        {
-          ok: false,
-          error:
-            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan untuk mendaftar sebagai Member.',
-        },
-        { status: 403 }
-      );
+      // Defense in depth (verify already refuses admin emails); generic so it reveals nothing.
+      const blocked = unauthorized('Verifikasi OTP email dulu.');
       clearSession(blocked, 'otp');
       return blocked;
     }

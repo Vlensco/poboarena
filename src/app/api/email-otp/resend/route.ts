@@ -4,8 +4,10 @@ import {
   generateOtpCode,
   isValidEmail,
   normalizeEmail,
+  otpWaitBody,
+  otpWaitSeconds,
 } from '@/lib/otpStore';
-import { sendOtpEmail } from '@/lib/mailer';
+import { sendOtpEmail, simulateOtpSend } from '@/lib/mailer';
 import { isAdminEmail } from '@/lib/adminAuth';
 
 export const runtime = 'nodejs';
@@ -31,16 +33,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (await isAdminEmail(cleanEmail)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan untuk login atau mendaftar sebagai Member.',
-        },
-        { status: 403 }
-      );
-    }
+    // Admin emails can't be members, but answer exactly like a normal send (no email goes out)
+    // so this endpoint can't be used to find out which emails are admins.
+    const isAdmin = await isAdminEmail(cleanEmail);
+
+    // Without this, resend could be used to flood someone's inbox.
+    const waitSec = otpWaitSeconds(cleanEmail);
+    if (waitSec > 0) return NextResponse.json(otpWaitBody(waitSec), { status: 429 });
 
     emailOtpStore.delete(cleanEmail);
 
@@ -57,12 +56,14 @@ export async function POST(req: NextRequest) {
       createdAt: now,
     });
 
-    const mailResult = await sendOtpEmail({
-      to: cleanEmail,
-      name: playerName,
-      code,
-      isResend: true,
-    });
+    const mailResult = isAdmin
+      ? await simulateOtpSend()
+      : await sendOtpEmail({
+          to: cleanEmail,
+          name: playerName,
+          code,
+          isResend: true,
+        });
 
     const showPreview =
       mailResult.deliveryStatus === 'simulation_mode' ||

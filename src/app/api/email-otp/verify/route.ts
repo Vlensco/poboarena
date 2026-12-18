@@ -19,17 +19,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (await isAdminEmail(cleanEmail)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error:
-            'Email ini sudah terdaftar sebagai akun Admin/Superadmin dan tidak dapat digunakan sebagai Member.',
-        },
-        { status: 403 }
-      );
-    }
-
     const record = emailOtpStore.get(cleanEmail);
     if (!record) {
       return NextResponse.json(
@@ -57,19 +46,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Too many incorrect attempts. Please request a new code.',
+          error: 'Terlalu banyak percobaan salah. Minta kode baru.',
         },
         { status: 400 }
       );
     }
 
-    if (record.code !== inputCode) {
+    // Admin emails can never verify as members; answer like a wrong code so admins can't be discovered.
+    if (record.code !== inputCode || (await isAdminEmail(cleanEmail))) {
       record.attempts += 1;
       const remaining = 5 - record.attempts;
       return NextResponse.json(
         {
           success: false,
-          error: `Incorrect code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`,
+          error: remaining > 0 ? `Kode salah. Sisa ${remaining} kali percobaan.` : 'Kode salah. Minta kode baru.',
+          attemptsLeft: remaining,
         },
         { status: 400 }
       );

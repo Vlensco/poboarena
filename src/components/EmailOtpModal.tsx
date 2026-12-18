@@ -37,6 +37,8 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
   const [isSending, setIsSending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  // A code was already sent moments ago (e.g. modal reopened): keep the form, show a live countdown.
+  const [recentlySent, setRecentlySent] = useState(false);
 
   const sendOtpRequest = useCallback(
     async (mode: 'send' | 'resend') => {
@@ -54,10 +56,16 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
         });
         const data = await response.json();
 
+        if (response.status === 429 && Number(data.retryAfter) > 0) {
+          setResendCooldown(Number(data.retryAfter));
+          if (mode === 'send') setRecentlySent(true);
+          return;
+        }
         if (!response.ok || !data.success) {
           setErrorMessage(data.error || 'Gagal mengirim kode OTP ke email.');
           return;
         }
+        setRecentlySent(false);
 
         setDeliveryStatus(data.deliveryStatus || 'simulation_mode');
         setPreviewCode(data.code || '');
@@ -85,6 +93,7 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
       setSmtpWarning(null);
       setErrorMessage(null);
       setIsVerifying(false);
+      setRecentlySent(false);
       sendOtpRequest('send');
     }
   }, [isOpen, email, sendOtpRequest]);
@@ -233,9 +242,19 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
                 </button>
               )}
             </div>
+          ) : recentlySent ? (
+            <div className="pobo-subsurface p-3.5 text-xs space-y-1.5" aria-live="polite">
+              <div className="text-[var(--pobo-ink)] font-bold">Kode OTP sudah dikirim barusan</div>
+              <p className="text-[11px] text-[var(--pobo-ink-muted)] leading-relaxed">
+                Cek Inbox atau folder Spam di <span className="pobo-mono text-[var(--pobo-ink)]">{email}</span>.{' '}
+                {resendCooldown > 0
+                  ? <>Bisa minta kode baru dalam <strong className="pobo-mono text-[var(--pobo-ink)]">{resendCooldown} detik</strong>.</>
+                  : 'Belum dapat? Klik Kirim Ulang di bawah.'}
+              </p>
+            </div>
           ) : null}
 
-          {!isSending && deliveryStatus === null && errorMessage ? (
+          {!isSending && deliveryStatus === null && !recentlySent && errorMessage ? (
             <div className="bg-[var(--pobo-danger-soft)] border border-[var(--pobo-danger-border)] p-4 text-xs space-y-3">
               <div className="flex items-start gap-2 text-[var(--pobo-danger)] font-bold">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.75} />
@@ -307,7 +326,7 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSending ? 'animate-spin' : ''}`} strokeWidth={1.75} />
               <span>
-                {resendCooldown > 0 ? `Kirim ulang dalam ${resendCooldown}d` : 'Kirim Ulang Kode OTP'}
+                {resendCooldown > 0 ? `Kirim ulang dalam ${resendCooldown} detik` : 'Kirim Ulang Kode OTP'}
               </span>
             </button>
           </div>

@@ -19,8 +19,7 @@ export default function AdminRoutePage() {
 
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [identifier, setIdentifier] = useState('');
-  const [adminId, setAdminId] = useState<number | null>(null);
-  const [maskedEmail, setMaskedEmail] = useState('');
+  const [loginId, setLoginId] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
   const [previewCode, setPreviewCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,8 +47,7 @@ export default function AdminRoutePage() {
           step?: string;
           admin?: boolean;
           profile?: AdminProfile;
-          adminId?: number;
-          maskedEmail?: string;
+          loginId?: string;
           previewCode?: string;
           error?: string;
         } | null;
@@ -62,14 +60,13 @@ export default function AdminRoutePage() {
           await completeAdminSession(data.profile);
           return;
         }
-        if (data.step === 'otp' && data.adminId) {
-          setAdminId(data.adminId);
-          setMaskedEmail(data.maskedEmail || '');
+        if (data.step === 'otp' && data.loginId) {
+          setLoginId(data.loginId);
           setPreviewCode(data.previewCode || null);
           setStep('otp');
           showToast(
             'info',
-            `Kode OTP 6 digit telah dikirim ke ${data.maskedEmail || 'email admin'}.`,
+            'Jika akun admin terdaftar, kode OTP 6 digit sudah dikirim ke email admin.',
             action === 'resend_otp' ? 'OTP Dikirim Ulang' : 'Verifikasi OTP Admin'
           );
         }
@@ -87,7 +84,7 @@ export default function AdminRoutePage() {
 
     const onVerifyOtp = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!adminId) return;
+      if (!loginId) return;
       setBusy(true);
       setErrorMsg(null);
       try {
@@ -96,7 +93,7 @@ export default function AdminRoutePage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'verify_otp',
-            adminId,
+            loginId,
             code: otpCode.trim(),
           }),
         });
@@ -150,7 +147,7 @@ export default function AdminRoutePage() {
               <p className="text-xs text-[var(--pobo-ink-muted)]">
                 {step === 'email'
                   ? 'Masuk khusus Superadmin / Admin cukup dengan kode OTP 6 digit ke email terdaftar (tanpa password).'
-                  : `Masukkan kode OTP 6 digit yang telah dikirim ke ${maskedEmail || 'email admin kamu'}.`}
+                  : 'Jika akun admin terdaftar, kode OTP 6 digit sudah dikirim ke email admin Masukkan kodenya di bawah.'}
               </p>
             </div>
 
