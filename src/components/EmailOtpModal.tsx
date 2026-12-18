@@ -9,6 +9,7 @@ import {
   Loader2,
   ArrowRight,
 } from 'lucide-react';
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from './TurnstileWidget';
 
 interface EmailOtpModalProps {
   isOpen: boolean;
@@ -39,9 +40,13 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
   const [resendCooldown, setResendCooldown] = useState(0);
   // A code was already sent moments ago (e.g. modal reopened): keep the form, show a live countdown.
   const [recentlySent, setRecentlySent] = useState(false);
+  // Sends wait for a Turnstile token (when the captcha is configured); each token is single-use.
+  const [pendingSend, setPendingSend] = useState<'send' | 'resend' | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [widgetKey, setWidgetKey] = useState(0);
 
   const sendOtpRequest = useCallback(
-    async (mode: 'send' | 'resend') => {
+    async (mode: 'send' | 'resend', turnstileToken: string | null) => {
       if (!email) return;
       setIsSending(true);
       setErrorMessage(null);
@@ -52,7 +57,7 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, name: userName }),
+          body: JSON.stringify({ email, name: userName, turnstileToken }),
         });
         const data = await response.json();
 
@@ -94,9 +99,20 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
       setErrorMessage(null);
       setIsVerifying(false);
       setRecentlySent(false);
-      sendOtpRequest('send');
+      setPendingSend('send');
     }
-  }, [isOpen, email, sendOtpRequest]);
+  }, [isOpen, email]);
+
+  useEffect(() => {
+    if (!pendingSend || (TURNSTILE_SITE_KEY && !captchaToken)) return;
+    const mode = pendingSend;
+    setPendingSend(null);
+    void sendOtpRequest(mode, captchaToken).finally(() => {
+      if (!TURNSTILE_SITE_KEY) return;
+      setCaptchaToken(null);
+      setWidgetKey(k => k + 1); // token consumed: get a fresh one for the next resend
+    });
+  }, [pendingSend, captchaToken, sendOtpRequest]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -138,7 +154,7 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
   const handleResend = async () => {
     if (resendCooldown > 0 || isSending) return;
     setInputOtp('');
-    await sendOtpRequest('resend');
+    setPendingSend('resend');
   };
 
   return (
@@ -175,7 +191,12 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
 
         <div className="p-6 space-y-4">
           {/* Status Card */}
-          {isSending ? (
+          {pendingSend && !isSending ? (
+            <div className="pobo-subsurface p-3.5 text-xs flex items-center gap-2.5 text-[var(--pobo-ink)]">
+              <Loader2 className="w-4 h-4 animate-spin text-[var(--pobo-ink-muted)] shrink-0" strokeWidth={1.75} />
+              <span>Menunggu verifikasi keamanan…</span>
+            </div>
+          ) : isSending ? (
             <div className="pobo-subsurface p-3.5 text-xs flex items-center gap-2.5 text-[var(--pobo-ink)]">
               <Loader2 className="w-4 h-4 animate-spin text-[var(--pobo-ink-muted)] shrink-0" strokeWidth={1.75} />
               <span>Mengirim kode OTP 6 digit ke {email}...</span>
@@ -317,10 +338,12 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
             </button>
           </form>
 
+          <TurnstileWidget key={widgetKey} onToken={setCaptchaToken} />
+
           <div className="pobo-tear-line flex items-center justify-center pt-3 text-xs">
             <button
               type="button"
-              disabled={resendCooldown > 0 || isSending}
+              disabled={resendCooldown > 0 || isSending || pendingSend !== null}
               onClick={handleResend}
               className="text-[var(--pobo-ink-muted)] hover:text-[var(--pobo-ink)] disabled:opacity-45 inline-flex items-center gap-1.5 cursor-pointer font-semibold"
             >

@@ -6,6 +6,7 @@ import { AdminPage } from '@/views/AdminPage';
 import { usePoboApp } from '@/context/PoboContext';
 import { PoboLogo } from '@/components/PoboLogo';
 import { AdminShellSkeleton } from '@/components/PoboSkeleton';
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from '@/components/TurnstileWidget';
 import type { AdminProfile } from '@/types';
 
 export default function AdminRoutePage() {
@@ -24,6 +25,9 @@ export default function AdminRoutePage() {
   const [previewCode, setPreviewCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [widgetKey, setWidgetKey] = useState(0);
+  const captchaPending = Boolean(TURNSTILE_SITE_KEY) && !captchaToken;
 
   if (!isSessionReady && !isAdminLoggedIn) {
     return <AdminShellSkeleton />;
@@ -40,6 +44,7 @@ export default function AdminRoutePage() {
           body: JSON.stringify({
             action,
             identifier: identifier.trim(),
+            turnstileToken: captchaToken,
           }),
         });
         const data = (await res.json().catch(() => null)) as {
@@ -74,6 +79,10 @@ export default function AdminRoutePage() {
         setErrorMsg('Gagal menghubungi server.');
       } finally {
         setBusy(false);
+        if (TURNSTILE_SITE_KEY) {
+          setCaptchaToken(null);
+          setWidgetKey(k => k + 1); // token is single-use
+        }
       }
     };
 
@@ -181,7 +190,7 @@ export default function AdminRoutePage() {
 
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || captchaPending}
                   className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -247,7 +256,7 @@ export default function AdminRoutePage() {
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || captchaPending}
                     onClick={() => void requestOtp('resend_otp')}
                     className="text-[var(--pobo-accent-ink)] hover:underline cursor-pointer font-semibold"
                   >
@@ -256,6 +265,8 @@ export default function AdminRoutePage() {
                 </div>
               </form>
             )}
+
+            <TurnstileWidget key={widgetKey} onToken={setCaptchaToken} />
 
             <div className="pobo-tear-line pt-3 text-center">
               <button

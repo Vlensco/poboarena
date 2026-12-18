@@ -9,6 +9,7 @@ import {
 } from '@/lib/otpStore';
 import { sendOtpEmail, simulateOtpSend } from '@/lib/mailer';
 import { isAdminEmail } from '@/lib/adminAuth';
+import { CAPTCHA_FAILED_MESSAGE, clientIp, verifyTurnstile } from '@/lib/turnstile';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,6 +32,10 @@ export async function POST(req: NextRequest) {
         { success: false, error: 'Invalid email address format' },
         { status: 400 }
       );
+    }
+
+    if (!(await verifyTurnstile(body?.turnstileToken, clientIp(req)))) {
+      return NextResponse.json({ success: false, error: CAPTCHA_FAILED_MESSAGE, captcha: true }, { status: 403 });
     }
 
     // Admin emails can't be members, but answer exactly like a normal send (no email goes out)

@@ -13,6 +13,7 @@ import { AdminProfile, CountryCode, LocaleLang, MatchdayEvent, Position, UserAcc
 import { formatEventPrice } from '../lib/i18n';
 import { usePoboApp } from '../context/PoboContext';
 import { MemberOtpAuth, type OtpLoginResult } from './MemberOtpAuth';
+import { TURNSTILE_SITE_KEY, TurnstileWidget } from './TurnstileWidget';
 
 export interface RegistrationOrGooglePayload {
   name: string;
@@ -64,6 +65,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [adminPreviewCode, setAdminPreviewCode] = useState<string | null>(null);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState<string | null>(null);
+  const [adminCaptcha, setAdminCaptcha] = useState<string | null>(null);
+  const [adminWidgetKey, setAdminWidgetKey] = useState(0);
+  const adminCaptchaPending = Boolean(TURNSTILE_SITE_KEY) && !adminCaptcha;
 
   useEffect(() => {
     if (isOpen) {
@@ -91,7 +95,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       const res = await fetch('/api/admin/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, identifier: adminIdentifier.trim() }),
+        body: JSON.stringify({ action, identifier: adminIdentifier.trim(), turnstileToken: adminCaptcha }),
       });
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -121,6 +125,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       setAdminError('Gagal menghubungi server.');
     } finally {
       setAdminBusy(false);
+      if (TURNSTILE_SITE_KEY) {
+        setAdminCaptcha(null);
+        setAdminWidgetKey(k => k + 1); // token is single-use
+      }
     }
   };
 
@@ -273,7 +281,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
                 <button
                   type="submit"
-                  disabled={adminBusy}
+                  disabled={adminBusy || adminCaptchaPending}
                   className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -352,7 +360,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    disabled={adminBusy}
+                    disabled={adminBusy || adminCaptchaPending}
                     onClick={() => void requestAdminOtp('resend_otp')}
                     className="text-[var(--pobo-accent-ink)] hover:underline cursor-pointer font-semibold"
                   >
@@ -362,6 +370,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </form>
             )
           )}
+          {authView === 'admin' && <TurnstileWidget key={adminWidgetKey} onToken={setAdminCaptcha} />}
         </div>
       </div>
     </div>

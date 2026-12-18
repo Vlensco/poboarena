@@ -5,6 +5,7 @@ import { adminRowToProfile, getAdminSession, type AdminRow } from '@/lib/adminAu
 import { sendOtpEmail, simulateOtpSend } from '@/lib/mailer';
 import { emailOtpStore, generateOtpCode } from '@/lib/otpStore';
 import { clearSession, setSession } from '@/lib/session';
+import { CAPTCHA_FAILED_MESSAGE, clientIp, verifyTurnstile } from '@/lib/turnstile';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
     identifier?: string;
     loginId?: string;
     code?: string;
+    turnstileToken?: string;
   };
   const action = body.action || 'login';
   const pool = await db();
@@ -71,6 +73,9 @@ export async function POST(req: NextRequest) {
   const identifier = String(body.identifier || body.email || body.username || '').trim();
   if (!identifier) {
     return NextResponse.json({ ok: false, error: 'Email atau username admin wajib diisi.' }, { status: 400 });
+  }
+  if (!(await verifyTurnstile(body.turnstileToken, clientIp(req)))) {
+    return NextResponse.json({ ok: false, error: CAPTCHA_FAILED_MESSAGE, captcha: true }, { status: 403 });
   }
 
   const [rows] = await pool.query<AdminRow[]>(
