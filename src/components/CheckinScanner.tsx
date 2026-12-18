@@ -250,12 +250,13 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
 
   return (
     <div className="space-y-4">
-      {/* FIXED TOP POPUP NOTIFICATION — immediately visible on mobile without scrolling */}
+      {/* Phone only: popup visible without scrolling. While it shows, the inline card below is hidden
+          so the same result never appears twice; desktop uses the card beside the camera instead. */}
       {showFloatingBanner && last && (
         <div
           role="alert"
           aria-live="assertive"
-          className={`fixed top-16 lg:top-4 inset-x-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-[75] rounded-2xl border-2 shadow-2xl p-4 ${tone}`}
+          className={`lg:hidden fixed top-16 inset-x-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg z-[75] rounded-2xl border-2 shadow-2xl p-4 ${tone}`}
         >
           <ResultBody item={last} compact />
         </div>
@@ -263,12 +264,12 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
 
       <div className="flex flex-col sm:flex-row sm:items-end gap-3 justify-between">
         {!fixedEventId && (
-          <label className="flex flex-col gap-1 text-xs font-semibold text-[var(--pobo-ink-muted)] uppercase tracking-wider">
+          <label className="flex flex-col gap-1 min-w-0 w-full sm:max-w-md text-xs font-semibold text-[var(--pobo-ink-muted)] uppercase tracking-wider">
             Event yang di-scan
             <select
               value={eventId}
               onChange={e => setEventId(e.target.value)}
-              className="min-h-[44px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-sm normal-case font-normal rounded-lg"
+              className="w-full min-w-0 min-h-[44px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] text-sm normal-case font-normal rounded-lg"
             >
               {state.eventsList.map(e => (
                 <option key={e.id} value={e.id}>
@@ -286,14 +287,14 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
       </div>
 
       {/* MOBILE-FIRST: Immediate inline status banner ABOVE camera so mobile users never have to scroll */}
-      {last && (
-        <div className={`lg:hidden rounded-xl border p-4 shadow-sm ${tone}`} aria-live="assertive">
+      {last && !showFloatingBanner && (
+        <div className={`lg:hidden rounded-xl border p-4 shadow-sm ${tone}`}>
           <ResultBody item={last} />
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="space-y-3 min-w-0">
           <div className="relative aspect-square max-w-md w-full bg-black overflow-hidden border border-[var(--pobo-border)] rounded-xl">
             <video ref={videoRef} muted playsInline className={`w-full h-full object-cover ${isCameraOn ? '' : 'hidden'}`} />
             {!isCameraOn && (
@@ -336,15 +337,15 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
               value={manualCode}
               onChange={e => setManualCode(e.target.value)}
               placeholder="Ketik kode tiket, mis. PB-ABCD123456"
-              className="flex-1 min-h-[44px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] pobo-mono text-sm uppercase rounded-lg"
+              className="flex-1 min-w-0 min-h-[44px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] pobo-mono text-sm uppercase rounded-lg"
             />
-            <button type="submit" className="min-h-[44px] px-4 border border-[var(--pobo-border-strong)] font-bold text-xs uppercase rounded-lg cursor-pointer">
+            <button type="submit" className="shrink-0 min-h-[44px] px-4 border border-[var(--pobo-border-strong)] font-bold text-xs uppercase rounded-lg cursor-pointer">
               Check-in
             </button>
           </form>
         </div>
 
-        <div className="space-y-3" aria-live="assertive">
+        <div className="space-y-3 min-w-0" aria-live="assertive">
           {last ? (
             <div className={`hidden lg:block p-5 rounded-xl border ${tone}`}>
               <ResultBody item={last} />
@@ -361,7 +362,7 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
               <ul className="divide-y divide-[var(--pobo-border)] border border-[var(--pobo-border)] rounded-xl bg-white text-xs max-h-72 overflow-y-auto">
                 {history.map((h, i) => (
                   <li key={i} className="px-3 py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="font-semibold text-zinc-900 truncate">
                         {h.member?.name || h.code}
                         {h.member?.wa ? <span className="font-mono text-zinc-500 font-normal"> · {h.member.wa}</span> : null}
