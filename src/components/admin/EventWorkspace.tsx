@@ -118,6 +118,19 @@ export const EventWorkspace: React.FC = () => {
     );
   }
 
+  // After the last event is deleted currentEvent is only a placeholder: never show or edit it.
+  if (!state.eventsList.length) {
+    return (
+      <div className="max-w-xl mx-auto text-center bg-white border border-zinc-200 rounded-2xl p-10 space-y-3">
+        <h2 className="text-lg font-bold text-zinc-900">Belum ada event</h2>
+        <p className="text-sm text-zinc-500">Buat event pertama. Simpan sebagai draft dulu kalau belum siap tampil ke publik.</p>
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          <Plus className="w-4 h-4" /> Buat event baru
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">

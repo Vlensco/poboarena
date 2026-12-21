@@ -176,11 +176,15 @@ async function ensureSchema(): Promise<void> {
   if (!(await hasColumn('payments', 'team_name'))) {
     await pool().query('ALTER TABLE payments ADD COLUMN team_name VARCHAR(120) NULL AFTER position');
   }
-  const [rows] = await pool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM events');
-  if (Number(rows[0].n) === 0) {
-    // First run: seed the demo events (without their demo players) so the site isn't empty.
-    const { INITIAL_EVENTS_LIST } = await import('@/data/initialData');
-    for (const evt of INITIAL_EVENTS_LIST) await upsertEvent({ ...evt, confirmed: [], waiting: [] });
+  // First run only: seed the demo events so the site isn't empty. The flag keeps an admin-emptied list empty.
+  const [seeded] = await pool().query<RowDataPacket[]>("SELECT 1 FROM settings WHERE k='events_seeded'");
+  if (!seeded.length) {
+    const [rows] = await pool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM events');
+    if (Number(rows[0].n) === 0) {
+      const { INITIAL_EVENTS_LIST } = await import('@/data/initialData');
+      for (const evt of INITIAL_EVENTS_LIST) await upsertEvent({ ...evt, confirmed: [], waiting: [] });
+    }
+    await pool().query("INSERT IGNORE INTO settings (k, v) VALUES ('events_seeded', 'true')");
   }
   const [adminRows] = await pool().query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM admins');
   if (Number(adminRows[0].n) === 0) {

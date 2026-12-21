@@ -5,13 +5,15 @@ import { Camera, ExternalLink, Pencil, X } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { POSITION_LABEL, POSITIONS } from '@/lib/capacity';
 import { resizeImage } from '../admin/EventPhotos';
+import { WaVerifyField, useWaVerifyEnabled } from '../WaVerifyField';
+import { normalizeWa } from '@/lib/wa';
 import { SHIRT_SIZES, type MemberState, type Position, type UserAccount } from '@/types';
 
 const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#ed3237]/40';
 const labelCls = 'block text-xs font-semibold text-zinc-700 mb-1';
 
 export const isProfileIncomplete = (me: UserAccount) =>
-  !me.name.trim() || me.wa.replace(/\D/g, '').length < 7 || !me.address.trim() || !me.shirtSize;
+  !me.name.trim() || !normalizeWa(me.wa) || !me.address.trim() || !me.shirtSize;
 
 /** Profile photo with lightbox enlarge on click and a camera button to upload a 512px JPEG. */
 export const AvatarPicker: React.FC<{ me: UserAccount; initials: string }> = ({ me, initials }) => {
@@ -113,9 +115,16 @@ export const ProfileEditor: React.FC<{ me: UserAccount }> = ({ me }) => {
     address: me.address,
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const waVerify = useWaVerifyEnabled();
+  const [waVerifiedFor, setWaVerifiedFor] = useState('');
+  const waUnchanged = Boolean(normalizeWa(f.wa)) && normalizeWa(f.wa) === normalizeWa(me.wa);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!normalizeWa(f.wa)) return showToast('warning', 'Nomor WhatsApp tidak valid. Contoh: 081234567890', 'Profil');
+    if (waVerify && !waUnchanged && normalizeWa(f.wa) !== waVerifiedFor) {
+      return showToast('warning', 'Verifikasi nomor WhatsApp baru dengan kode yang kami kirim.', 'Verifikasi WhatsApp');
+    }
     setSaving(true);
     const res = await fetch('/api/members', {
       method: 'POST',
@@ -176,10 +185,17 @@ export const ProfileEditor: React.FC<{ me: UserAccount }> = ({ me }) => {
         <input id="pf-name" value={f.name} onChange={set('name')} autoComplete="name" className={inputCls} required maxLength={120} />
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
-        <div>
-          <label htmlFor="pf-wa" className={labelCls}>Nomor WhatsApp *</label>
-          <input id="pf-wa" type="tel" inputMode="tel" value={f.wa} onChange={set('wa')} autoComplete="tel" placeholder="08xxxxxxxxxx" className={inputCls} required pattern="[0-9+\s\-]{7,30}" />
-        </div>
+        <WaVerifyField
+          id="pf-wa"
+          value={f.wa}
+          onChange={v => setF({ ...f, wa: v })}
+          verifiedFor={waVerifiedFor}
+          onVerified={setWaVerifiedFor}
+          skip={!waVerify || waUnchanged}
+          label="Nomor WhatsApp *"
+          inputCls={`${inputCls} flex-1 min-w-0`}
+          labelCls={labelCls}
+        />
         <div>
           <label htmlFor="pf-birth" className={labelCls}>Tanggal lahir *</label>
           <input

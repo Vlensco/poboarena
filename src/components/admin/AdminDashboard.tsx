@@ -20,6 +20,7 @@ import { AdminFilterDropdown, type ActiveFilterChip } from './AdminFilterDropdow
 import { Button, Card, Pill, Progress, SectionHeader, inputCls, money } from './ui';
 
 export const STATUS_PILL: Record<MatchdayEvent['status'], { tone: 'green' | 'amber' | 'zinc' | 'dark'; label: string }> = {
+  draft: { tone: 'zinc', label: 'Draft' },
   open: { tone: 'green', label: 'Open' },
   live: { tone: 'amber', label: 'Live' },
   closed: { tone: 'zinc', label: 'Ditutup' },
@@ -332,6 +333,7 @@ export const AdminDashboard: React.FC<{
             <label htmlFor="dash-evt-st" className="block text-[11px] font-medium text-zinc-500 mb-1">Status Event</label>
             <select id="dash-evt-st" value={draftEventStatus} onChange={e => setDraftEventStatus(e.target.value as typeof eventStatusFilter)} className={inputCls}>
               <option value="all">Semua status</option>
+              <option value="draft">Draft</option>
               <option value="open">Open</option>
               <option value="live">Live</option>
               <option value="closed">Ditutup</option>

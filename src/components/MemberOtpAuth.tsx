@@ -6,6 +6,8 @@ import { SHIRT_SIZES, type CountryCode, type LocaleLang, type Position } from '.
 import { COUNTRY_CONFIGS } from '../lib/i18n';
 import { EmailOtpModal } from './EmailOtpModal';
 import type { RegistrationOrGooglePayload } from './LoginModal';
+import { WaVerifyField, useWaVerifyEnabled } from './WaVerifyField';
+import { normalizeWa } from '@/lib/wa';
 
 export type OtpLoginResult = 'ok' | 'new' | 'error';
 
@@ -48,6 +50,8 @@ export const MemberOtpAuth: React.FC<Props> = ({
   const [error, setError] = useState('');
   const [name, setName] = useState('');
   const [wa, setWa] = useState('');
+  const [waVerifiedFor, setWaVerifiedFor] = useState('');
+  const waVerify = useWaVerifyEnabled();
   const [birthDate, setBirthDate] = useState('1996-01-01');
   const [position, setPosition] = useState<Position>(initialPosition);
   const [shirtSize, setShirtSize] = useState('');
@@ -88,8 +92,11 @@ export const MemberOtpAuth: React.FC<Props> = ({
     if (!name.trim() || !wa.trim() || !address.trim()) {
       return onNotify('warning', en ? 'Complete name, WhatsApp and city.' : 'Lengkapi nama, nomor WhatsApp, dan domisili.', en ? 'Incomplete' : 'Data Belum Lengkap');
     }
-    if (wa.replace(/\D/g, '').length < 7) {
-      return onNotify('warning', en ? 'Phone number must be at least 7 digits.' : 'Nomor WhatsApp minimal 7 digit.', en ? 'Invalid Phone' : 'Nomor Tidak Valid');
+    if (!normalizeWa(wa)) {
+      return onNotify('warning', en ? 'Enter a valid Indonesian mobile number, e.g. 081234567890.' : 'Nomor WhatsApp tidak valid. Contoh: 081234567890', en ? 'Invalid Phone' : 'Nomor Tidak Valid');
+    }
+    if (waVerify && normalizeWa(wa) !== waVerifiedFor) {
+      return onNotify('warning', en ? 'Verify your WhatsApp number with the code we send.' : 'Verifikasi nomor WhatsApp dengan kode yang kami kirim.', en ? 'Verify WhatsApp' : 'Verifikasi WhatsApp');
     }
     if (!birthDate) {
       return onNotify('warning', en ? 'Select your birth date.' : 'Pilih tanggal lahir kamu.', en ? 'Birth Date Required' : 'Tanggal Lahir Wajib');
@@ -204,10 +211,18 @@ export const MemberOtpAuth: React.FC<Props> = ({
             <label htmlFor="otp-name" className={labelCls}>{en ? 'Full name' : 'Nama lengkap'}</label>
             <input id="otp-name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" className="w-full pobo-input p-3 text-sm" required />
           </div>
-          <div>
-            <label htmlFor="otp-wa" className={labelCls}>WhatsApp</label>
-            <input id="otp-wa" type="tel" inputMode="tel" value={wa} onChange={e => setWa(e.target.value)} autoComplete="tel" placeholder="08xxxxxxxxxx" className="w-full pobo-input p-3 text-sm" required />
-          </div>
+          <WaVerifyField
+            id="otp-wa"
+            value={wa}
+            onChange={setWa}
+            verifiedFor={waVerifiedFor}
+            onVerified={setWaVerifiedFor}
+            skip={!waVerify}
+            label="WhatsApp"
+            inputCls="flex-1 min-w-0 pobo-input p-3 text-sm"
+            labelCls={labelCls}
+            en={en}
+          />
           <div className={`grid gap-3 ${showPosition ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <div>
               <label htmlFor="otp-birth" className={labelCls}>{en ? 'Birth date' : 'Tanggal lahir'}</label>

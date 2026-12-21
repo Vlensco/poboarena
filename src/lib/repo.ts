@@ -48,7 +48,9 @@ function maskWa(wa: string): string {
 /** All events with players and registered teams filled from MySQL. Public callers get masked contact data. */
 export async function listEvents(full: boolean): Promise<MatchdayEvent[]> {
   const pool = await db();
-  const [evRows] = await pool.query<RowDataPacket[]>('SELECT data FROM events ORDER BY created_at');
+  const [evRows] = await pool.query<RowDataPacket[]>(
+    full ? 'SELECT data FROM events ORDER BY created_at' : "SELECT data FROM events WHERE status<>'draft' ORDER BY created_at"
+  );
   const [teamRows] = await pool.query<RowDataPacket[]>(
     `SELECT et.id, et.event_id, et.team_key, et.name, et.captain_member_id, et.invite_code, et.status, m.name AS captain_name
      FROM event_teams et JOIN members m ON m.id = et.captain_member_id

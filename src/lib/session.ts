@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 
-type Kind = 'admin' | 'member' | 'otp';
-const COOKIE: Record<Kind, string> = { admin: 'pobo_admin', member: 'pobo_member', otp: 'pobo_otp' };
+type Kind = 'admin' | 'member' | 'otp' | 'wa';
+const COOKIE: Record<Kind, string> = { admin: 'pobo_admin', member: 'pobo_member', otp: 'pobo_otp', wa: 'pobo_wa' };
 
 function secret(): string {
   const s = process.env.SESSION_SECRET || '';

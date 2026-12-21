@@ -50,7 +50,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
   // Hide completed/closed events AND hide completely full events for members who haven't joined.
   // If admin later adds slots, isEventCompletelyFull(e) becomes false and the event automatically reappears.
   const allOpenEvents = eventsList.filter(e => {
-    if (e.status === 'completed' || e.status === 'closed') return false;
+    if (e.status === 'completed' || e.status === 'closed' || e.status === 'draft') return false;
     if (isEventCompletelyFull(e) && !isJoinedByUser(e)) return false;
     return true;
   });

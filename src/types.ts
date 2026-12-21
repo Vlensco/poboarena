@@ -105,7 +105,7 @@ export interface MatchdayEvent {
   maxParticipants?: number;
   roleQuota?: Record<Position, number>; // per-position slots (football)
   mvpPlayerId?: string; // player id (reg-<id>) chosen as MVP
-  status: 'open' | 'closed' | 'live' | 'completed';
+  status: 'draft' | 'open' | 'closed' | 'live' | 'completed';
   galleryUrls?: string[];
   driveFolderUrl?: string;
   championTeamName?: string;

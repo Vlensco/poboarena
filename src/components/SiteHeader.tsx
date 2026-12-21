@@ -7,7 +7,7 @@ import { usePoboApp } from '../context/PoboContext';
 import { getCopy } from '../lib/i18n';
 import { PoboLogo } from './PoboLogo';
 
-export type HeaderActivePage = 'home' | 'archive' | 'event-detail' | 'user' | 'admin';
+export type HeaderActivePage = 'home' | 'archive' | 'event-detail' | 'user' | 'admin' | 'info';
 
 interface SiteHeaderProps {
   activePage: HeaderActivePage;

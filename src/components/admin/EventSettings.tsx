@@ -107,12 +107,15 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
   const previewBanner =
     f.imageUrl.trim() || getAutoEventBannerUrl({ category: f.category, title: f.title, time: formattedTime, venue: f.venue });
 
-  const save = (e: React.FormEvent) => {
+  /** asDraft saves without publishing: hidden from the public site and needs only a title. */
+  const save = (e: React.FormEvent | React.MouseEvent, asDraft = false) => {
     e.preventDefault();
-    if (!f.title.trim() || !f.dateIso.trim() || !f.venue.trim()) {
-      showToast('warning', 'Judul, tanggal, dan lokasi wajib diisi.', 'Data belum lengkap');
+    if (asDraft ? !f.title.trim() : !f.title.trim() || !f.dateIso.trim() || !f.venue.trim()) {
+      showToast('warning', asDraft ? 'Isi judul event dulu.' : 'Judul, tanggal, dan lokasi wajib diisi.', 'Data belum lengkap');
       return;
     }
+    // Publishing straight from a draft opens registration.
+    const status = (asDraft ? 'draft' : f.status === 'draft' ? 'open' : f.status) as MatchdayEvent['status'];
     const roleQuota = Object.fromEntries(POSITIONS.map(p => [p, Math.max(0, Number(quota[p]) || 0)])) as Record<Position, number>;
     const totalSeminar = Math.max(1, Number(f.maxParticipants) || 0);
 
@@ -157,14 +160,14 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
         }) ||
         undefined,
       price: Math.max(0, Number(f.price) || 0),
-      status: f.status as MatchdayEvent['status'],
+      status,
       description: f.description,
       imageUrl: f.imageUrl.trim() || getAutoEventBannerUrl({ category: f.category, title: f.title, time: formattedTime, venue: f.venue }),
       ...quotaFields,
     };
     if (isNew) handlePostNewEvent(next);
     else handleUpdateEvent(next);
-    showToast('success', isNew ? 'Event dibuat.' : 'Perubahan disimpan.', 'Event');
+    showToast('success', asDraft ? 'Disimpan sebagai draft (tidak tampil ke publik).' : isNew ? 'Event dibuat & dipublikasikan.' : 'Perubahan disimpan.', 'Event');
     onDone();
   };
 
@@ -232,6 +235,7 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
           </Field>
           <Field label="Status">
             <select value={f.status} onChange={set('status')} className={inputCls}>
+              <option value="draft">Draft (tidak tampil ke publik)</option>
               <option value="open">Open (pendaftaran dibuka)</option>
               <option value="closed">Ditutup</option>
               <option value="live">Live</option>
@@ -375,7 +379,10 @@ export const EventSettings: React.FC<{ isNew?: boolean; onDone: () => void }> = 
         ) : <span />}
         <div className="flex gap-2">
           <Button onClick={onDone}>Batal</Button>
-          <Button variant="primary" type="submit">{isNew ? 'Buat event' : 'Simpan perubahan'}</Button>
+          <Button onClick={(e: React.MouseEvent) => save(e, true)}>Simpan sebagai draft</Button>
+          <Button variant="primary" type="submit">
+            {isNew || f.status === 'draft' ? 'Publikasikan' : 'Simpan perubahan'}
+          </Button>
         </div>
       </div>
     </form>

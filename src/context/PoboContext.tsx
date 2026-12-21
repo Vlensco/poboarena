@@ -393,8 +393,15 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const s = events.find(x => x.id === e.id);
             return s ? { ...e, confirmed: s.confirmed, waiting: s.waiting } : e;
           });
-        if (!list.length) return prev;
         syncedEventsRef.current = new Map(list.map(e => [e.id, JSON.stringify(e)]));
+        if (!list.length) {
+          try {
+            sessionStorage.removeItem(SESSION_EVENTS_CACHE_KEY);
+          } catch {
+            // ignore
+          }
+          return { ...prev, eventsList: [] }; // keep currentEvent as a placeholder; screens check eventsList
+        }
         const prefId = getPreferredEventIdFromClient(prev.currentEvent.id);
         const cur =
           (prefId && list.find(e => e.id === prefId)) ||
@@ -1202,12 +1209,6 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     eventId: string,
     force = false
   ): Promise<{ ok: boolean; hasActiveRegistrations?: boolean; activeCount?: number; error?: string }> => {
-    if (state.eventsList.length <= 1) {
-      const msg = 'Tidak dapat menghapus event terakhir. Buat event lain terlebih dahulu.';
-      showToast('warning', msg, 'Gagal Menghapus');
-      return { ok: false, error: msg };
-    }
-
     const targetEvent = state.eventsList.find(e => e.id === eventId);
     if (syncTimerRef.current) {
       clearTimeout(syncTimerRef.current);
@@ -1244,6 +1245,7 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       sessionStorage.setItem(SESSION_EVENTS_CACHE_KEY, JSON.stringify(remainingEvents));
       if (nextEvent) sessionStorage.setItem(SESSION_EVENT_ID_KEY, nextEvent.id);
+      else sessionStorage.removeItem(SESSION_EVENTS_CACHE_KEY);
     } catch {
       // ignore
     }
@@ -1255,19 +1257,23 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
       userWa: 'admin',
       action: 'Deleted Event',
       category: 'auth',
-      details: `Removed event "${targetEvent?.title || eventId}". Active event switched to "${nextEvent.title}".`,
+      details: `Removed event "${targetEvent?.title || eventId}".${nextEvent ? ` Active event switched to "${nextEvent.title}".` : ''}`,
     };
 
-    setState(prev => ({
-      ...prev,
-      currentEvent: nextEvent,
-      eventsList: remainingEvents,
-      confirmed: nextEvent.confirmed || [],
-      waiting: nextEvent.waiting || [],
-      teams: { ...createEmptyTeams(), ...(nextEvent.teams || {}) },
-      matches: nextEvent.matches || createDefaultMatches(),
-      activityLogs: [newLog, ...prev.activityLogs],
-    }));
+    setState(prev =>
+      nextEvent
+        ? {
+            ...prev,
+            currentEvent: nextEvent,
+            eventsList: remainingEvents,
+            confirmed: nextEvent.confirmed || [],
+            waiting: nextEvent.waiting || [],
+            teams: { ...createEmptyTeams(), ...(nextEvent.teams || {}) },
+            matches: nextEvent.matches || createDefaultMatches(),
+            activityLogs: [newLog, ...prev.activityLogs],
+          }
+        : { ...prev, eventsList: [], activityLogs: [newLog, ...prev.activityLogs] }
+    );
 
     void loadAdminRecap();
     showToast('success', `Event "${targetEvent?.title || 'Event'}" berhasil dihapus permanen.`, 'Event Dihapus');

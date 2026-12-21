@@ -238,6 +238,10 @@ export const TRANSLATIONS = {
     footerExplore: 'Jelajah Platform',
     footerRegions: 'Wilayah Aktif',
     footerPayments: 'Metode Pembayaran',
+    footerHelp: 'Bantuan',
+    footerContact: 'Hubungi Kami (WhatsApp)',
+    footerTerms: 'Syarat & Ketentuan',
+    footerRefund: 'Kebijakan Refund',
     breadcrumbEvent: 'Jelajah Event',
   },
   en: {
@@ -351,6 +355,10 @@ export const TRANSLATIONS = {
     footerExplore: 'Explore',
     footerRegions: 'Active Regions',
     footerPayments: 'Payment Methods',
+    footerHelp: 'Help',
+    footerContact: 'Contact Us (WhatsApp)',
+    footerTerms: 'Terms & Conditions',
+    footerRefund: 'Refund Policy',
     breadcrumbEvent: 'Explore Events',
   },
 } as const;

@@ -6,12 +6,21 @@ import { getMemberState, type MemberRow } from '@/lib/repo';
 import { clearSession, readSession, setSession, unauthorized } from '@/lib/session';
 import { normalizeEmail } from '@/lib/otpStore';
 import { SHIRT_SIZES } from '@/types';
+import { normalizeWa } from '@/lib/wa';
+import { isWaVerificationEnabled } from '@/lib/ngirimwa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const MEMBER_MAX_AGE = 60 * 60 * 24 * 30;
 const POSITIONS = ['FORWARD', 'MIDFIELD', 'BACK', 'GK'];
+const WA_INVALID = 'Nomor WhatsApp tidak valid. Contoh: 081234567890';
+
+/** A new or changed WhatsApp number must have just passed /api/wa-otp (when verification is enabled). */
+function waNotVerified(req: NextRequest, wa: string): NextResponse | null {
+  if (!isWaVerificationEnabled() || readSession(req, 'wa') === wa) return null;
+  return NextResponse.json({ ok: false, needWaVerify: true, error: 'Verifikasi nomor WhatsApp dulu.' }, { status: 400 });
+}
 
 function parseBirthInput(rawDate: unknown, rawYear: unknown): { birthDate: string | null; year: number } | null {
   const thisYear = new Date().getFullYear();
@@ -75,13 +84,19 @@ export async function POST(req: NextRequest) {
     const id = Number(readSession(req, 'member'));
     if (!id) return unauthorized('Login dulu.');
     const name = String(body.name || '').trim().slice(0, 120);
-    const wa = String(body.wa || '').trim().slice(0, 30);
+    const wa = normalizeWa(String(body.wa || ''));
     const address = String(body.address || '').trim().slice(0, 255);
     const parsedBirth = parseBirthInput(body.birthDate, body.year);
     const position = String(body.position);
     const shirtSize = String(body.shirtSize || '').trim().toUpperCase();
     if (!name || !address) return NextResponse.json({ ok: false, error: 'Nama dan domisili wajib diisi.' }, { status: 400 });
-    if (wa.replace(/\D/g, '').length < 7) return NextResponse.json({ ok: false, error: 'Nomor WhatsApp minimal 7 digit.' }, { status: 400 });
+    if (!wa) return NextResponse.json({ ok: false, error: WA_INVALID }, { status: 400 });
+    const [cur] = await pool.query<MemberRow[]>('SELECT wa FROM members WHERE id=?', [id]);
+    const waChanged = normalizeWa(cur[0]?.wa) !== wa;
+    if (waChanged) {
+      const blocked = waNotVerified(req, wa);
+      if (blocked) return blocked;
+    }
     if (!parsedBirth) {
       return NextResponse.json({ ok: false, error: 'Tanggal / tahun lahir tidak valid.' }, { status: 400 });
     }
@@ -93,7 +108,9 @@ export async function POST(req: NextRequest) {
       'UPDATE members SET name=?, wa=?, birth_year=?, birth_date=COALESCE(?, birth_date), position=?, shirt_size=IF(?="", shirt_size, ?), address=? WHERE id=?',
       [name, wa, parsedBirth.year, parsedBirth.birthDate, position, shirtSize, shirtSize, address, id]
     );
-    return NextResponse.json({ ok: true, member: await getMemberState(id) });
+    const updated = NextResponse.json({ ok: true, member: await getMemberState(id) });
+    if (waChanged) clearSession(updated, 'wa');
+    return updated;
   }
 
   if (action === 'register') {
@@ -109,13 +126,16 @@ export async function POST(req: NextRequest) {
     }
 
     const name = String(body.name || '').trim().slice(0, 120);
-    const wa = String(body.wa || '').trim().slice(0, 30);
+    const wa = normalizeWa(String(body.wa || ''));
     const address = String(body.address || '').trim().slice(0, 255);
     const parsedBirth = parseBirthInput(body.birthDate, body.year) || { birthDate: null, year: 1996 };
     const position = POSITIONS.includes(String(body.position)) ? String(body.position) : 'FORWARD';
     const shirtSize = String(body.shirtSize || '').trim().toUpperCase();
     const provider = body.authProvider === 'google' ? 'google' : 'manual';
     if (!name) return NextResponse.json({ ok: false, error: 'Nama wajib diisi' }, { status: 400 });
+    if (!wa) return NextResponse.json({ ok: false, error: WA_INVALID }, { status: 400 });
+    const blocked = waNotVerified(req, wa);
+    if (blocked) return blocked;
     if (shirtSize && !SHIRT_SIZES.includes(shirtSize as (typeof SHIRT_SIZES)[number])) {
       return NextResponse.json({ ok: false, error: 'Ukuran baju tidak valid.' }, { status: 400 });
     }
@@ -133,6 +153,7 @@ export async function POST(req: NextRequest) {
     const res = NextResponse.json({ ok: true, member: await getMemberState(rows[0].id) });
     setSession(res, req, 'member', String(rows[0].id), MEMBER_MAX_AGE);
     clearSession(res, 'otp');
+    clearSession(res, 'wa');
     return res;
   }
 
