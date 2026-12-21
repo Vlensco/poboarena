@@ -11,9 +11,14 @@ export const dynamic = 'force-dynamic';
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_MS = 30_000;
 const MAX_ATTEMPTS = 5; // wrong guesses per code
-const SENDS_PER_NUMBER_DAY = 5;
+// Caps per (sender, number) pair so one account can't use up another person's verification for the day;
+// looser per-number ceilings still stop spam and distributed guessing across many accounts.
+const SENDS_PER_PAIR_DAY = 2;
 const SENDS_PER_SENDER_DAY = 10;
-const FAILS_PER_NUMBER_DAY = 10; // survives resends, so codes can't be brute-forced by re-requesting
+const SENDS_PER_NUMBER_DAY = 8;
+const FAILS_PER_PAIR_DAY = 10; // survives resends, so codes can't be brute-forced by re-requesting
+const FAILS_PER_SENDER_DAY = 20;
+const FAILS_PER_NUMBER_DAY = 30;
 
 // Own stores (never shared with email OTP) so a code can only ever prove the number it was sent to.
 // shortcut: in-memory like the email OTP store; a restart drops pending codes and today's caps.
@@ -44,6 +49,8 @@ export async function POST(req: NextRequest) {
   if (!wa) {
     return NextResponse.json({ ok: false, error: 'Nomor WhatsApp tidak valid. Contoh: 081234567890' }, { status: 400 });
   }
+  const pairKey = `${sender}\n${wa}`; // a code only works for the account that requested it
+
   if (body.action === 'send') {
     if (!isWaVerificationEnabled()) {
       return NextResponse.json({ ok: false, error: 'Verifikasi WhatsApp belum diaktifkan.' }, { status: 503 });
@@ -53,21 +60,25 @@ export async function POST(req: NextRequest) {
     const now = Date.now();
     const waitSec = Math.max(waitSeconds(numKey, now), waitSeconds(fromKey, now));
     if (waitSec > 0) return NextResponse.json({ ok: false, ...otpWaitBody(waitSec) }, { status: 429 });
-    if (!hasDaily(`wa-send:${wa}`, SENDS_PER_NUMBER_DAY) || !hasDaily(`wa-send-from:${sender}`, SENDS_PER_SENDER_DAY)) {
+    const sendCaps: [string, number][] = [
+      [`wa-send-pair:${sender}:${wa}`, SENDS_PER_PAIR_DAY],
+      [`wa-send-from:${sender}`, SENDS_PER_SENDER_DAY],
+      [`wa-send:${wa}`, SENDS_PER_NUMBER_DAY],
+    ];
+    if (!sendCaps.every(([k, n]) => hasDaily(k, n))) {
       return NextResponse.json({ ok: false, error: 'Batas kirim kode hari ini tercapai. Coba lagi besok.' }, { status: 429 });
     }
     // Reserve cooldown and daily quota before any await, so parallel requests can't slip through.
     lastSend.set(numKey, now);
     lastSend.set(fromKey, now);
-    takeDaily(`wa-send:${wa}`, SENDS_PER_NUMBER_DAY);
-    takeDaily(`wa-send-from:${sender}`, SENDS_PER_SENDER_DAY);
+    for (const [k, n] of sendCaps) takeDaily(k, n);
 
     // Free check (no message quota): stop early when the number has no WhatsApp at all.
     if ((await whatsAppExists(wa)) === false) {
       return NextResponse.json({ ok: false, error: 'Nomor ini tidak terdaftar di WhatsApp. Cek lagi nomornya.' }, { status: 400 });
     }
     const code = generateOtpCode();
-    waCodes.set(wa, { code, sender, expiresAt: now + CODE_TTL_MS, attempts: 0 });
+    waCodes.set(pairKey, { code, sender, expiresAt: now + CODE_TTL_MS, attempts: 0 });
 
     const result = await sendWhatsApp(
       wa,
@@ -78,30 +89,34 @@ export async function POST(req: NextRequest) {
       if (process.env.NODE_ENV !== 'production') {
         return NextResponse.json({ ok: true, expiresInSeconds: 600, code, preview: true }); // local testing only
       }
-      waCodes.delete(wa); // cooldown stays in force
+      waCodes.delete(pairKey); // cooldown stays in force
       return NextResponse.json({ ok: false, error: 'Gagal mengirim kode WhatsApp. Coba lagi sebentar.' }, { status: 502 });
     }
     return NextResponse.json({ ok: true, expiresInSeconds: 600 });
   }
 
   if (body.action === 'verify') {
-    if (!hasDaily(`wa-fail:${wa}`, FAILS_PER_NUMBER_DAY)) {
+    const failCaps: [string, number][] = [
+      [`wa-fail-pair:${sender}:${wa}`, FAILS_PER_PAIR_DAY],
+      [`wa-fail-from:${sender}`, FAILS_PER_SENDER_DAY],
+      [`wa-fail:${wa}`, FAILS_PER_NUMBER_DAY],
+    ];
+    if (!failCaps.every(([k, n]) => hasDaily(k, n))) {
       return NextResponse.json({ ok: false, error: 'Terlalu banyak kode salah. Coba lagi besok.' }, { status: 429 });
     }
-    const rec = waCodes.get(wa);
+    const rec = waCodes.get(pairKey);
     const code = String(body.code || '').trim();
     if (!rec || rec.expiresAt < Date.now()) {
-      waCodes.delete(wa);
+      waCodes.delete(pairKey);
       return NextResponse.json({ ok: false, error: 'Kode kedaluwarsa. Minta kode baru.' }, { status: 400 });
     }
-    if (rec.sender !== sender) return NextResponse.json({ ok: false, error: 'Minta kode baru.' }, { status: 400 });
     if (rec.code !== code) {
-      takeDaily(`wa-fail:${wa}`, FAILS_PER_NUMBER_DAY);
+      for (const [k, n] of failCaps) takeDaily(k, n);
       rec.attempts += 1;
-      if (rec.attempts >= MAX_ATTEMPTS) waCodes.delete(wa);
+      if (rec.attempts >= MAX_ATTEMPTS) waCodes.delete(pairKey);
       return NextResponse.json({ ok: false, error: 'Kode salah.' }, { status: 400 });
     }
-    waCodes.delete(wa);
+    waCodes.delete(pairKey);
     const res = NextResponse.json({ ok: true, wa });
     setSession(res, req, 'wa', wa, 30 * 60);
     return res;
