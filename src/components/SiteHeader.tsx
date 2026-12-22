@@ -6,6 +6,7 @@ import { CountryCode, LocaleLang, UserAccount } from '../types';
 import { usePoboApp } from '../context/PoboContext';
 import { getCopy } from '../lib/i18n';
 import { PoboLogo } from './PoboLogo';
+import { ACADEMY_WA_URL, COMMUNITY_GROUPS } from '../lib/contact';
 
 export type HeaderActivePage = 'home' | 'archive' | 'event-detail' | 'user' | 'admin' | 'info';
 
@@ -48,6 +49,26 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
       : 'text-[#b4b4bc] hover:text-white border-transparent'
     }`;
 
+  const [communityOpen, setCommunityOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!communityOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setCommunityOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [communityOpen]);
+
+  const externalNav = (
+    <>
+      <button type="button" onClick={() => setCommunityOpen(true)} className={navBtnClass(false)}>
+        {copy.navCommunity}
+      </button>
+      <a href={ACADEMY_WA_URL} target="_blank" rel="noopener noreferrer" className={navBtnClass(false)}>
+        {copy.navAcademy}
+      </a>
+    </>
+  );
+
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && activePage !== 'home') {
       onNavigatePage('home');
@@ -57,15 +78,9 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
   return (
     <header className="bg-[#0d0d0f] text-white border-b border-[#262830] sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-10 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
-        {/* Left: Official POBO Logo + Divider + Matchday Arena + Nav (Archive is inside Akun Saya) */}
+        {/* Left: Official POBO Logo + Nav (Archive is inside Akun Saya) */}
         <div className="flex items-center gap-4 shrink-0">
-          <div className="flex items-center gap-3">
-            <PoboLogo size="sm" variant="light" onClick={() => onNavigatePage('home')} />
-            <span className="hidden xl:block h-5 w-px bg-[#262830]" aria-hidden="true" />
-            <span className="hidden xl:block pobo-mono text-[10px] uppercase tracking-[0.24em] text-[#b4b4bc]">
-              MATCHDAY ARENA
-            </span>
-          </div>
+          <PoboLogo size="sm" variant="light" onClick={() => onNavigatePage('home')} />
 
           <nav className="hidden lg:flex items-center gap-1 ml-2">
             <button
@@ -75,6 +90,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {copy.navEvents}
             </button>
+            {externalNav}
             {currentUser && (
               <button
                 type="button"
@@ -261,6 +277,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             >
               {copy.navEvents}
             </button>
+            {externalNav}
             {currentUser && (
               <button
                 type="button"
@@ -299,6 +316,51 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           </div>
         </div>
       </div>
+      {communityOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="community-title"
+          onClick={() => setCommunityOpen(false)}
+          className="fixed inset-0 z-[90] bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            className="w-full max-w-sm bg-[#16171b] border border-[#2c2e38] p-5 text-white"
+          >
+            <div className="flex items-start justify-between gap-3 mb-1">
+              <h2 id="community-title" className="text-sm font-bold uppercase tracking-wider">
+                {copy.navCommunity}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCommunityOpen(false)}
+                aria-label="Close"
+                autoFocus
+                className="text-[#8e909c] hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+            </div>
+            <p className="text-xs text-[#b4b4bc] mb-4">{copy.communityPick}</p>
+            <div className="grid gap-2">
+              {COMMUNITY_GROUPS.map(g => (
+                <a
+                  key={g.label}
+                  href={g.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setCommunityOpen(false)}
+                  className="flex items-center gap-3 h-12 px-4 border border-[#2c2e38] hover:border-white text-sm font-semibold transition-colors"
+                >
+                  <span aria-hidden="true">{g.flag}</span>
+                  {g.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

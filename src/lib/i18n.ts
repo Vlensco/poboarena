@@ -129,6 +129,9 @@ export function getCategoryLabel(
 export const TRANSLATIONS = {
   id: {
     navEvents: 'Event',
+    navCommunity: 'Community',
+    navAcademy: 'Academy',
+    communityPick: 'Pilih grup WhatsApp komunitas sesuai negaramu.',
     navArchive: 'Arsip',
     navMyAccount: 'Akun Saya',
     navAdmin: 'Admin',
@@ -246,6 +249,9 @@ export const TRANSLATIONS = {
   },
   en: {
     navEvents: 'Events',
+    navCommunity: 'Community',
+    navAcademy: 'Academy',
+    communityPick: 'Choose the community WhatsApp group for your country.',
     navArchive: 'Archive',
     navMyAccount: 'My Account',
     navAdmin: 'Admin',
