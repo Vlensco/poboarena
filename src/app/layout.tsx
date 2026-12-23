@@ -3,13 +3,14 @@ import './globals.css';
 import { PoboAppProvider } from '@/context/PoboContext';
 
 export const metadata: Metadata = {
-  title: 'POBO EVENT - #FYP [FootballYukPobo]',
+  title: 'POBO Arena - Event Sepak Bola POBO Sportswear',
   description:
-    '#FYP [FootballYukPobo] at POBO EVENT - Sunday matchday hub with strict 40-player quota (36 outfield + 4 GK), automated team generator, Midtrans payment, fixtures, and member dashboard.',
+    'Daftar matchday sepak bola POBO Arena: pilih event, bayar online, dapatkan tiket QR, dan pantau skor, klasemen, serta leaderboard pemain.',
   openGraph: {
-    title: 'POBO EVENT - #FYP [FootballYukPobo]',
+    title: 'POBO Arena - Event Sepak Bola POBO Sportswear',
     description:
-      '#FYP [FootballYukPobo] at POBO EVENT - Sunday matchday hub with strict 40-player quota (36 outfield + 4 GK), automated team generator, Midtrans payment, fixtures, and member dashboard.',
+      'Daftar matchday sepak bola POBO Arena: pilih event, bayar online, dapatkan tiket QR, dan pantau skor, klasemen, serta leaderboard pemain.',
+    siteName: 'POBO Arena',
     type: 'website',
   },
   twitter: {
