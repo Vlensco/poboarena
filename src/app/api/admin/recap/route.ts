@@ -4,11 +4,12 @@ import { db } from '@/lib/db';
 import { getAdminSession } from '@/lib/adminAuth';
 import { memberToAccount, type MemberRow } from '@/lib/repo';
 import { unauthorized } from '@/lib/session';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   if (!(await getAdminSession(req))) return unauthorized();
   const pool = await db();
   const [summary] = await pool.query<RowDataPacket[]>(
@@ -47,3 +48,5 @@ export async function GET(req: NextRequest) {
     members: members.map(m => memberToAccount(m)),
   });
 }
+
+export const GET = withLog('admin', handleGET);

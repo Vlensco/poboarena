@@ -4,11 +4,12 @@ import { db } from '@/lib/db';
 import { getAdminSession } from '@/lib/adminAuth';
 import { extractTicketCode } from '@/lib/capacity';
 import { unauthorized } from '@/lib/session';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const admin = await getAdminSession(req);
   if (!admin) return unauthorized();
   const body = (await req.json().catch(() => ({}))) as { code?: string; eventId?: string };
@@ -99,3 +100,5 @@ export async function POST(req: NextRequest) {
     message: r.status === 'waiting' ? 'Tiket tidak aktif (antrean lama).' : 'Pendaftaran tiket ini telah dibatalkan.',
   });
 }
+
+export const POST = withLog('event', handlePOST);

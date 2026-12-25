@@ -5,12 +5,13 @@ import { getAdminSession } from '@/lib/adminAuth';
 import { registrationIdFromPlayerId } from '@/lib/repo';
 import { unauthorized } from '@/lib/session';
 import type { MatchdayEvent, Player } from '@/types';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Create or update an event. Player stats/status edits inside confirmed/waiting are written back to registrations. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!(await getAdminSession(req))) return unauthorized();
   const { event } = (await req.json().catch(() => ({}))) as { event?: MatchdayEvent };
   if (!event?.id || !event.title) {
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ ok: true });
 }
 
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   if (!(await getAdminSession(req))) return unauthorized();
   const id = (req.nextUrl.searchParams.get('id') || '').trim();
   const force = req.nextUrl.searchParams.get('force') === 'true';
@@ -78,3 +79,6 @@ export async function DELETE(req: NextRequest) {
     conn.release();
   }
 }
+
+export const POST = withLog('event', handlePOST);
+export const DELETE = withLog('event', handleDELETE);

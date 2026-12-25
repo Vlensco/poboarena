@@ -8,6 +8,7 @@ import { getMemberState } from '@/lib/repo';
 import { readSession, unauthorized } from '@/lib/session';
 import { convertBufferToWebp } from '@/lib/serverWebp';
 import { resolveUpload, UPLOAD_ROOT } from '@/lib/uploads';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Member uploads their own profile photo (multipart field "file"); auto-converted to WebP and previous file deleted. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const id = Number(readSession(req, 'member'));
   if (!id) return unauthorized('Login dulu.');
   const f = (await req.formData()).get('file');
@@ -47,3 +48,5 @@ export async function POST(req: NextRequest) {
   if (oldFile) await fs.unlink(oldFile).catch(() => undefined);
   return NextResponse.json({ ok: true, member: await getMemberState(id) });
 }
+
+export const POST = withLog('member_auth', handlePOST);

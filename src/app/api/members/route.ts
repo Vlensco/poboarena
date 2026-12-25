@@ -8,6 +8,7 @@ import { normalizeEmail } from '@/lib/otpStore';
 import { SHIRT_SIZES } from '@/types';
 import { normalizeWa } from '@/lib/wa';
 import { isWaVerificationEnabled } from '@/lib/ngirimwa';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,14 +43,14 @@ function parseBirthInput(rawDate: unknown, rawYear: unknown): { birthDate: strin
 }
 
 /** Current member: account, tickets (QR codes) and still-pending orders. */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const id = Number(readSession(req, 'member'));
   if (!id) return NextResponse.json({ ok: true, member: null });
   const state = await getMemberState(id);
   return NextResponse.json({ ok: true, member: state });
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const action = String(body.action || '');
   const pool = await db();
@@ -159,3 +160,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: false, error: 'Aksi tidak dikenal' }, { status: 400 });
 }
+
+export const GET = withLog('member_auth', handleGET);
+export const POST = withLog('member_auth', handlePOST);

@@ -3,12 +3,13 @@ import { db } from '@/lib/db';
 import { getAdminSession } from '@/lib/adminAuth';
 import { settlePayment } from '@/lib/repo';
 import { unauthorized } from '@/lib/session';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Admin actions on a payment order: sync live status with Midtrans, manually confirm paid, or cancel/mark failed. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const admin = await getAdminSession(req);
   if (!admin) return unauthorized();
 
@@ -51,3 +52,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: false, error: 'Aksi tidak dikenal.' }, { status: 400 });
 }
+
+export const POST = withLog('payment', handlePOST);

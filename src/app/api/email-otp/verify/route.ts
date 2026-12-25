@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { emailOtpStore, normalizeEmail } from '@/lib/otpStore';
 import { setSession } from '@/lib/session';
 import { isAdminEmail } from '@/lib/adminAuth';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json();
     const cleanEmail = normalizeEmail(body?.email);
@@ -67,7 +68,6 @@ export async function POST(req: NextRequest) {
     }
 
     emailOtpStore.delete(cleanEmail);
-    console.log(`[EMAIL OTP VERIFIED] Email: ${cleanEmail} verified successfully`);
 
     const res = NextResponse.json({
       success: true,
@@ -83,3 +83,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
+
+export const POST = withLog('otp', handlePOST);

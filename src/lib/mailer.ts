@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import { logActivity } from '@/lib/activityLog';
 
 export type MailProviderType = 'gmail_smtp' | 'custom_smtp' | 'simulation_mode';
 export type MailDeliveryStatus = 'sent_via_smtp' | 'simulation_mode' | 'smtp_failed';
@@ -172,9 +173,13 @@ export async function sendOtpEmail(params: {
       text,
       html,
     });
-    console.log(
-      `[EMAIL OTP SENT] Provider: ${cfg.provider} | To: ${params.to} | MessageId: ${info.messageId}`
-    );
+    logActivity({
+      category: 'otp',
+      level: 'info',
+      message: `Email OTP terkirim ke ${params.to} (${cfg.provider})`,
+      actor: params.to,
+      detail: { messageId: info.messageId, resend: Boolean(params.isResend) },
+    });
     return {
       sent: true,
       deliveryStatus: 'sent_via_smtp',
@@ -183,7 +188,12 @@ export async function sendOtpEmail(params: {
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Unknown SMTP error';
-    console.error(`[SMTP Error] (${cfg.provider}) Failed to send email to ${params.to}:`, err);
+    logActivity({
+      category: 'otp',
+      level: 'error',
+      message: `Email OTP GAGAL dikirim ke ${params.to} (${cfg.provider}): ${errMsg}`,
+      actor: params.to,
+    });
     return {
       sent: false,
       deliveryStatus: 'smtp_failed',

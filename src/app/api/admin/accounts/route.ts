@@ -6,6 +6,7 @@ import { adminRowToProfile, getAdminSession, isMemberEmail, maskEmailAddress, ty
 import { sendOtpEmail } from '@/lib/mailer';
 import { emailOtpStore, generateOtpCode, isValidEmail, normalizeEmail } from '@/lib/otpStore';
 import { hashPassword, unauthorized } from '@/lib/session';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,7 +20,7 @@ async function listAllAdmins() {
 }
 
 /** Returns current admin profile + (if superadmin) all admin team accounts. */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
   const accounts = me.role === 'superadmin' ? await listAllAdmins() : [me];
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
 }
 
 /** Self-service profile update: change username or email (OTP verified — passwordless admin accounts). */
-export async function PATCH(req: NextRequest) {
+async function handlePATCH(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
 
@@ -127,7 +128,7 @@ export async function PATCH(req: NextRequest) {
 }
 
 /** SUPERADMIN ONLY: send OTP to new team admin's email and create passwordless OTP admin account. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
   if (me.role !== 'superadmin') {
@@ -208,7 +209,7 @@ export async function POST(req: NextRequest) {
 }
 
 /** SUPERADMIN ONLY: toggle active status of a team admin. */
-export async function PUT(req: NextRequest) {
+async function handlePUT(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
   if (me.role !== 'superadmin') {
@@ -235,7 +236,7 @@ export async function PUT(req: NextRequest) {
 }
 
 /** SUPERADMIN ONLY: remove an assigned team admin. */
-export async function DELETE(req: NextRequest) {
+async function handleDELETE(req: NextRequest) {
   const me = await getAdminSession(req);
   if (!me) return unauthorized();
   if (me.role !== 'superadmin') {
@@ -253,3 +254,9 @@ export async function DELETE(req: NextRequest) {
   await pool.query('DELETE FROM admins WHERE id=?', [targetId]);
   return NextResponse.json({ ok: true, accounts: await listAllAdmins() });
 }
+
+export const GET = withLog('admin', handleGET);
+export const PATCH = withLog('admin', handlePATCH);
+export const POST = withLog('admin', handlePOST);
+export const PUT = withLog('admin', handlePUT);
+export const DELETE = withLog('admin', handleDELETE);

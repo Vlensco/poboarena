@@ -6,6 +6,7 @@ import { sendOtpEmail, simulateOtpSend } from '@/lib/mailer';
 import { emailOtpStore, generateOtpCode } from '@/lib/otpStore';
 import { clearSession, setSession } from '@/lib/session';
 import { CAPTCHA_FAILED_MESSAGE, clientIp, verifyTurnstile } from '@/lib/turnstile';
+import { noteLog, withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,12 +14,12 @@ export const dynamic = 'force-dynamic';
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const profile = await getAdminSession(req);
   return NextResponse.json({ ok: true, admin: Boolean(profile), profile });
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     action?: 'login' | 'verify_otp' | 'resend_otp';
     username?: string;
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest) {
     }
     const key = `admin-login:${loginId}`;
     const record = emailOtpStore.get(key);
+    if (record) noteLog(req, { actor: record.email || `${record.name || '?'} (tidak terdaftar)` });
     if (!record) {
       return NextResponse.json({ ok: false, error: 'Kode OTP tidak ditemukan atau sudah kedaluwarsa. Minta kode baru.' }, { status: 400 });
     }
@@ -64,6 +66,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'Kode OTP tidak cocok.' }, { status: 401 });
     }
     const profile = adminRowToProfile(rows[0]);
+    noteLog(req, { message: `Login admin BERHASIL: ${profile.username} (${profile.role})`, actor: profile.email });
     const res = NextResponse.json({ ok: true, admin: true, profile });
     setSession(res, req, 'admin', String(profile.id), 60 * 60 * 12);
     return res;
@@ -86,6 +89,15 @@ export async function POST(req: NextRequest) {
   // Same answer whether or not the account exists / is active, so admin emails and usernames
   // can't be discovered from this form. Only a real, active admin actually receives a code.
   const target = found && found.is_active && found.email?.includes('@') ? found : null;
+  noteLog(
+    req,
+    target
+      ? { message: `Login admin: kode OTP dikirim ke ${target.email} (${target.username})`, actor: target.email }
+      : {
+          level: 'warn',
+          message: `Login admin DITOLAK: "${identifier}" ${found ? 'akunnya nonaktif' : 'tidak terdaftar sebagai admin'}, tidak ada email yang dikirim`,
+        }
+  );
 
   const now = Date.now();
   for (const [k, rec] of emailOtpStore) {
@@ -127,8 +139,12 @@ export async function POST(req: NextRequest) {
   });
 }
 
-export async function DELETE() {
+async function handleDELETE() {
   const res = NextResponse.json({ ok: true, admin: false, profile: null });
   clearSession(res, 'admin');
   return res;
 }
+
+export const GET = withLog('admin_auth', handleGET);
+export const POST = withLog('admin_auth', handlePOST);
+export const DELETE = withLog('admin_auth', handleDELETE);

@@ -6,6 +6,7 @@ import { getAdminSession } from '@/lib/adminAuth';
 import { unauthorized } from '@/lib/session';
 import { convertBufferToWebp } from '@/lib/serverWebp';
 import { resolveUpload, SAFE_SEGMENT, UPLOAD_ROOT } from '@/lib/uploads';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 const MAX_BYTES = 10 * 1024 * 1024;
 
 /** Upload an event banner image (multipart: file + optional eventId/previousUrl), auto-converted to WebP. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   if (!(await getAdminSession(req))) return unauthorized();
   const form = await req.formData();
   const f = form.get('file');
@@ -47,3 +48,5 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: true, url: `/api/photos/banners/${name}` });
 }
+
+export const POST = withLog('admin', handlePOST);

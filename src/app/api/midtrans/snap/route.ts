@@ -7,6 +7,7 @@ import type { Position } from '@/types';
 import { createSnapTransaction, getMidtransConfigSummary, type MidtransPaymentPreference } from '@/lib/midtrans';
 import { getMemberState, settlePayment, type MemberRow } from '@/lib/repo';
 import { readSession, unauthorized } from '@/lib/session';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ const POSITIONS = ['FORWARD', 'MIDFIELD', 'BACK', 'GK'];
 const METHODS: MidtransPaymentPreference[] = ['qris', 'va', 'ewallet', 'cc'];
 
 /** Starts checkout for the logged-in member. Price and title come from the DB, never from the client. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const memberId = Number(readSession(req, 'member'));
   if (!memberId) return unauthorized('Silakan login dulu.');
 
@@ -126,3 +127,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: message }, { status: 502 });
   }
 }
+
+export const POST = withLog('payment', handlePOST);

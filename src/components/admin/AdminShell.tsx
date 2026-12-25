@@ -13,6 +13,7 @@ import {
   LogOut,
   ExternalLink,
   Palette,
+  ScrollText,
 } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { FEATURES } from '@/lib/features';
@@ -24,8 +25,9 @@ import { AdminAccountSettings } from './AdminAccountSettings';
 import { CheckinScanner } from '../CheckinScanner';
 import { AdminRecap } from '../AdminRecap';
 import { CmsPanel } from './CmsPanel';
+import { LogsPanel } from './LogsPanel';
 
-export type AdminSection = 'dashboard' | 'events' | 'members' | 'leaderboard' | 'scan' | 'recap' | 'cms' | 'settings';
+export type AdminSection = 'dashboard' | 'events' | 'members' | 'leaderboard' | 'scan' | 'recap' | 'cms' | 'logs' | 'settings';
 
 const NAV: { key: AdminSection; label: string; icon: React.ElementType }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -35,6 +37,7 @@ const NAV: { key: AdminSection; label: string; icon: React.ElementType }[] = [
   { key: 'scan', label: 'Scan QR', icon: ScanLine },
   { key: 'recap', label: 'Rekap', icon: BarChart3 },
   { key: 'cms', label: 'Tampilan', icon: Palette },
+  { key: 'logs', label: 'Log', icon: ScrollText },
   { key: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
@@ -48,7 +51,7 @@ export const AdminShell: React.FC = () => {
   const { handleAdminLogout, navigateToPage, handleSelectEvent, adminProfile } = usePoboApp();
   const [section, setSection] = useState<AdminSection>('dashboard');
   // The site editor is superadmin-only (the API enforces it too).
-  const navItems = VISIBLE_NAV.filter(item => item.key !== 'cms' || adminProfile?.role === 'superadmin');
+  const navItems = VISIBLE_NAV.filter(item => (item.key !== 'cms' && item.key !== 'logs') || adminProfile?.role === 'superadmin');
 
   useIsomorphicLayoutEffect(() => {
     try {
@@ -152,6 +155,7 @@ export const AdminShell: React.FC = () => {
         {section === 'scan' && <CheckinScanner />}
         {section === 'recap' && <AdminRecap />}
         {section === 'cms' && <CmsPanel />}
+        {section === 'logs' && <LogsPanel />}
         {section === 'settings' && <AdminAccountSettings />}
       </main>
 

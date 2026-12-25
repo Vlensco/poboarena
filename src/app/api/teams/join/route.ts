@@ -5,6 +5,7 @@ import { isTeamTournament } from '@/lib/capacity';
 import { getMemberState } from '@/lib/repo';
 import { newTicketCode, readSession, unauthorized } from '@/lib/session';
 import type { MatchdayEvent, Position } from '@/types';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const POSITIONS: Position[] = ['FORWARD', 'MIDFIELD', 'BACK', 'GK'];
 
 /** Looks up team invite code details so invitees see team name, captain, and remaining slots before joining. */
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   const code = (req.nextUrl.searchParams.get('code') || '').trim().toUpperCase();
   if (!code) {
     return NextResponse.json({ ok: false, error: 'Kode invite wajib diisi.' }, { status: 400 });
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
 }
 
 /** Joins a logged-in member to a paid team using the captain's invite code (no additional payment needed). */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const memberId = Number(readSession(req, 'member'));
   if (!memberId) return unauthorized('Semua pemain wajib login akun POBO untuk bergabung ke tim.');
 
@@ -182,3 +183,6 @@ export async function POST(req: NextRequest) {
     member: await getMemberState(memberId),
   });
 }
+
+export const GET = withLog('event', handleGET);
+export const POST = withLog('event', handlePOST);

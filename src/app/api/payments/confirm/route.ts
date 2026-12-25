@@ -3,12 +3,13 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { db } from '@/lib/db';
 import { getMemberState, settlePayment } from '@/lib/repo';
 import { readSession, unauthorized } from '@/lib/session';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Called after the Snap popup closes or when member clicks "Cek Status Bayar" / "Batalkan". */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const memberId = Number(readSession(req, 'member'));
   if (!memberId) return unauthorized('Silakan login dulu.');
   const body = (await req.json().catch(() => ({}))) as {
@@ -78,3 +79,5 @@ export async function POST(req: NextRequest) {
     member: await getMemberState(memberId),
   });
 }
+
+export const POST = withLog('payment', handlePOST);

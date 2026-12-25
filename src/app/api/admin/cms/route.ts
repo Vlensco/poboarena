@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/adminAuth';
 import { unauthorized } from '@/lib/session';
 import { getCms, saveCms } from '@/lib/repo';
+import { noteLog, withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,13 +14,13 @@ async function requireSuperadmin(req: NextRequest) {
   return admin?.role === 'superadmin' ? admin : null;
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   if (!(await requireSuperadmin(req))) return unauthorized();
   return NextResponse.json({ ok: true, cms: await getCms() });
 }
 
 /** Replaces the whole site CMS config; the server sanitizes every field before storing. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   const admin = await requireSuperadmin(req);
   if (!admin) return unauthorized();
   const raw = await req.text();
@@ -33,6 +34,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Format data tidak valid.' }, { status: 400 });
   }
   const cms = await saveCms((body as { cms?: unknown })?.cms);
-  console.log(`[cms] updated by ${admin.username}`);
+  noteLog(req, { actor: admin.email, message: `Tampilan situs (CMS) disimpan oleh ${admin.username}` });
   return NextResponse.json({ ok: true, cms });
 }
+
+export const GET = withLog('cms', handleGET);
+export const POST = withLog('cms', handlePOST);

@@ -10,11 +10,12 @@ import {
 import { sendOtpEmail, simulateOtpSend } from '@/lib/mailer';
 import { isAdminEmail } from '@/lib/adminAuth';
 import { CAPTCHA_FAILED_MESSAGE, clientIp, verifyTurnstile } from '@/lib/turnstile';
+import { noteLog, withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json();
     const cleanEmail = normalizeEmail(body?.email);
@@ -41,6 +42,12 @@ export async function POST(req: NextRequest) {
     // Admin emails can't be members, but answer exactly like a normal send (no email goes out)
     // so this endpoint can't be used to find out which emails are admins.
     const isAdmin = await isAdminEmail(cleanEmail);
+    if (isAdmin) {
+      noteLog(req, {
+        level: 'warn',
+        message: `OTP member diminta untuk email ADMIN ${cleanEmail}: tidak dikirim (akun admin harus login lewat /admin)`,
+      });
+    }
 
     const now = Date.now();
     const waitSec = otpWaitSeconds(cleanEmail, now);
@@ -89,3 +96,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
+
+export const POST = withLog('otp', handlePOST);

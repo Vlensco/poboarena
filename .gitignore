@@ -21,5 +21,6 @@ PREMIUM_UPSELL_ROADMAP.md
 
 # local auto-start runtime logs & current quick tunnel URL
 logs/
+!src/app/api/admin/logs/
 LIVE_URL.txt
 scripts/.pobo-autostart.lock

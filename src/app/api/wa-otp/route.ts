@@ -4,6 +4,7 @@ import { hasDaily, takeDaily } from '@/lib/dailyCap';
 import { isWaVerificationEnabled, sendWhatsApp, whatsAppExists } from '@/lib/ngirimwa';
 import { readSession, setSession, unauthorized } from '@/lib/session';
 import { normalizeWa } from '@/lib/wa';
+import { withLog } from '@/lib/activityLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,12 +35,12 @@ function waitSeconds(k: string, now: number): number {
 }
 
 /** Whether members must verify their WhatsApp number (on once NGIRIMWA_API_KEY is set). */
-export async function GET() {
+async function handleGET() {
   return NextResponse.json({ ok: true, enabled: isWaVerificationEnabled() });
 }
 
 /** { action: 'send', wa } texts a 6-digit code; { action: 'verify', wa, code } proves the number for 30 minutes. */
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   // Only a signed-in member or an email that just passed OTP may trigger messages (each one costs quota).
   const sender = readSession(req, 'member') || readSession(req, 'otp');
   if (!sender) return unauthorized('Masuk dengan email dulu.');
@@ -124,3 +125,6 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ ok: false, error: 'Aksi tidak dikenal' }, { status: 400 });
 }
+
+export const GET = withLog('otp', handleGET);
+export const POST = withLog('otp', handlePOST);

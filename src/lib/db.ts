@@ -148,6 +148,20 @@ const SCHEMA = [
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   )`,
+  `CREATE TABLE IF NOT EXISTS activity_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    category VARCHAR(20) NOT NULL,
+    level VARCHAR(8) NOT NULL,
+    message VARCHAR(500) NOT NULL,
+    actor VARCHAR(190) NULL,
+    ip VARCHAR(64) NULL,
+    path VARCHAR(190) NULL,
+    status SMALLINT NULL,
+    detail JSON NULL,
+    KEY idx_log_time (created_at),
+    KEY idx_log_cat_time (category, created_at)
+  )`,
 ];
 
 async function hasColumn(table: string, column: string): Promise<boolean> {
