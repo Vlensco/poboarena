@@ -16,6 +16,14 @@ body {
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+:root {
+  /* Accent colors also live on :root so modals/portals outside .pobo-root can use them (CMS can override). */
+  --pobo-accent: #ed3237;
+  --pobo-accent-cta: #d12328;
+  --pobo-accent-cta-hover: #b51c20;
+  --pobo-accent-ink: #c61f24;
+}
+
 .pobo-root {
   --pobo-obsidian: #0d0d0f;
   --pobo-obsidian-surface: #16171b;

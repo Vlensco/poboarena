@@ -39,7 +39,7 @@ export const AvatarWithLightbox: React.FC<AvatarWithLightboxProps> = ({
         title={src ? `Lihat foto profil ${name}` : name}
         aria-label={src ? `Perbesar foto profil ${name}` : name}
         className={`inline-flex items-center justify-center bg-zinc-900 text-white font-bold shrink-0 overflow-hidden border border-[var(--pobo-border)] ${roundCls} ${
-          src ? 'cursor-zoom-in hover:ring-2 hover:ring-[#ed3237]/70 transition' : 'cursor-default'
+          src ? 'cursor-zoom-in hover:ring-2 hover:ring-[color:var(--pobo-accent)]/70 transition' : 'cursor-default'
         } ${className}`}
         style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.36)) }}
       >

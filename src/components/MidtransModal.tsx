@@ -327,7 +327,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
         {/* Header */}
         <div className="bg-[#0d0d0f] text-white border-b border-[#262830] px-5 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 bg-[#16171b] border border-[#30333d] flex items-center justify-center pobo-display font-bold text-sm text-[#ed3237] shrink-0">
+            <div className="w-8 h-8 bg-[#16171b] border border-[#30333d] flex items-center justify-center pobo-display font-bold text-sm text-[var(--pobo-accent)] shrink-0">
               M
             </div>
             <div className="min-w-0">
@@ -432,7 +432,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                     onClick={() => setMethod('qris')}
                     className={`p-3 border text-left flex items-center justify-between transition cursor-pointer ${
                       method === 'qris'
-                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[#ed3237] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
+                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[color:var(--pobo-accent)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
                         : 'border-[var(--pobo-border)] bg-[var(--pobo-bg)] hover:border-[var(--pobo-border-strong)] text-[var(--pobo-ink-muted)]'
                     }`}
                   >
@@ -457,7 +457,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                     onClick={() => setMethod('va')}
                     className={`p-3 border text-left flex items-center justify-between transition cursor-pointer ${
                       method === 'va'
-                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[#ed3237] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
+                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[color:var(--pobo-accent)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
                         : 'border-[var(--pobo-border)] bg-[var(--pobo-bg)] hover:border-[var(--pobo-border-strong)] text-[var(--pobo-ink-muted)]'
                     }`}
                   >
@@ -479,7 +479,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                     onClick={() => setMethod('ewallet')}
                     className={`p-3 border text-left flex items-center justify-between transition cursor-pointer ${
                       method === 'ewallet'
-                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[#ed3237] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
+                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[color:var(--pobo-accent)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
                         : 'border-[var(--pobo-border)] bg-[var(--pobo-bg)] hover:border-[var(--pobo-border-strong)] text-[var(--pobo-ink-muted)]'
                     }`}
                   >
@@ -501,7 +501,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                     onClick={() => setMethod('cc')}
                     className={`p-3 border text-left flex items-center justify-between transition cursor-pointer ${
                       method === 'cc'
-                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[#ed3237] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
+                        ? 'border-[var(--pobo-border-strong)] border-l-[3px] border-l-[color:var(--pobo-accent)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)]'
                         : 'border-[var(--pobo-border)] bg-[var(--pobo-bg)] hover:border-[var(--pobo-border-strong)] text-[var(--pobo-ink-muted)]'
                     }`}
                   >
@@ -530,7 +530,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                 type="button"
                 disabled={eventFull || selectedPosFull}
                 onClick={handlePay}
-                className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer"
               >
                 {eventFull
                   ? 'Kuota Event Penuh'
@@ -559,7 +559,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
 
           {step === 'pending' && (
             <div className="space-y-4">
-              <div className="pobo-subsurface p-4 border-l-[3px] border-l-[#ed3237] space-y-1.5">
+              <div className="pobo-subsurface p-4 border-l-[3px] border-l-[color:var(--pobo-accent)] space-y-1.5">
                 <p className="pobo-mono text-[10px] uppercase tracking-wider text-[var(--pobo-accent-ink)] font-bold">
                   MENUNGGU PEMBAYARAN · #{orderId}
                 </p>
@@ -586,7 +586,7 @@ export const MidtransModal: React.FC<MidtransModalProps> = ({
                   <button
                     type="button"
                     onClick={() => openSnapPopup(snapToken, orderId)}
-                    className="min-h-[42px] px-4 bg-[#d12328] hover:bg-[#b51c20] text-white font-bold text-xs uppercase tracking-wider cursor-pointer"
+                    className="min-h-[42px] px-4 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold text-xs uppercase tracking-wider cursor-pointer"
                   >
                     Buka Halaman Bayar
                   </button>

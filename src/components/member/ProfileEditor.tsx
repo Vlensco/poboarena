@@ -9,7 +9,7 @@ import { WaVerifyField, useWaVerifyEnabled } from '../WaVerifyField';
 import { normalizeWa } from '@/lib/wa';
 import { SHIRT_SIZES, type MemberState, type Position, type UserAccount } from '@/types';
 
-const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#ed3237]/40';
+const inputCls = 'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[color:var(--pobo-accent)]/40';
 const labelCls = 'block text-xs font-semibold text-zinc-700 mb-1';
 
 export const isProfileIncomplete = (me: UserAccount) =>
@@ -51,7 +51,7 @@ export const AvatarPicker: React.FC<{ me: UserAccount; initials: string }> = ({ 
           else input.current?.click();
         }}
         aria-label={me.avatarUrl ? `Perbesar foto profil ${me.name}` : 'Upload foto profil'}
-        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-zinc-800 ring-2 ring-[#ed3237]/60 flex items-center justify-center text-2xl sm:text-3xl font-extrabold overflow-hidden cursor-pointer"
+        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-zinc-800 ring-2 ring-[color:var(--pobo-accent)]/60 flex items-center justify-center text-2xl sm:text-3xl font-extrabold overflow-hidden cursor-pointer"
       >
         {me.avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -65,7 +65,7 @@ export const AvatarPicker: React.FC<{ me: UserAccount; initials: string }> = ({ 
         onClick={() => input.current?.click()}
         disabled={busy}
         aria-label="Ganti foto profil"
-        className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-full bg-[#ed3237] text-white flex items-center justify-center ring-2 ring-zinc-950 cursor-pointer disabled:opacity-60"
+        className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-full bg-[var(--pobo-accent)] text-white flex items-center justify-center ring-2 ring-zinc-950 cursor-pointer disabled:opacity-60"
       >
         {busy ? <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" /> : <Camera className="w-4 h-4" />}
       </button>
@@ -148,7 +148,7 @@ export const ProfileEditor: React.FC<{ me: UserAccount }> = ({ me }) => {
       <section className="bg-white border border-zinc-200 rounded-2xl p-4">
         <div className="flex justify-between items-center mb-3">
           <h2 className="font-bold text-zinc-900">Data diri</h2>
-          <button type="button" onClick={() => setEditing(true)} className="text-sm text-[#ed3237] font-semibold inline-flex items-center gap-1 cursor-pointer">
+          <button type="button" onClick={() => setEditing(true)} className="text-sm text-[var(--pobo-accent)] font-semibold inline-flex items-center gap-1 cursor-pointer">
             <Pencil className="w-3.5 h-3.5" /> Edit
           </button>
         </div>
@@ -224,7 +224,7 @@ export const ProfileEditor: React.FC<{ me: UserAccount }> = ({ me }) => {
               href="http://pobosportswear.com/sizing"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-semibold text-[#ed3237] inline-flex items-center gap-1 hover:underline"
+              className="text-[11px] font-semibold text-[var(--pobo-accent)] inline-flex items-center gap-1 hover:underline"
             >
               Size Chart <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
             </a>
@@ -246,7 +246,7 @@ export const ProfileEditor: React.FC<{ me: UserAccount }> = ({ me }) => {
             Batal
           </button>
         )}
-        <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#ed3237] text-white disabled:opacity-60 cursor-pointer">
+        <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-[var(--pobo-accent)] text-white disabled:opacity-60 cursor-pointer">
           {saving ? 'Menyimpan…' : 'Simpan profil'}
         </button>
       </div>

@@ -170,7 +170,7 @@ export const EventWorkspace: React.FC = () => {
             type="button"
             onClick={() => changeTab('settings')}
             title="Klik untuk ubah harga event"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-zinc-900 text-white hover:bg-[#ed3237] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-zinc-900 text-white hover:bg-[var(--pobo-accent)] transition cursor-pointer"
           >
             {money(evt.price, evt.currency)} / {fmt === 'team_tournament' ? 'tim' : 'peserta'}
           </button>

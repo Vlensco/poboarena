@@ -311,7 +311,7 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
               setCameraError('');
               setIsCameraOn(v => !v);
             }}
-            className="min-h-[44px] px-5 bg-[#d12328] hover:bg-[#b51c20] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 rounded-lg cursor-pointer"
+            className="min-h-[44px] px-5 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 rounded-lg cursor-pointer"
           >
             {isCameraOn ? <CameraOff className="w-4 h-4" /> : <Camera className="w-4 h-4" />}
             {isCameraOn ? 'Matikan Kamera' : 'Nyalakan Kamera'}

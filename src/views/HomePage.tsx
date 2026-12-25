@@ -4,6 +4,8 @@ import React from 'react';
 import { CountryCode, LocaleLang, MatchdayEvent, Player, UserAccount } from '../types';
 import { RegistrationTab } from '../components/RegistrationTab';
 import { SiteHeader } from '../components/SiteHeader';
+import { HomeBlock } from '../components/HomeBlocks';
+import { useCms } from '../components/CmsProvider';
 
 interface HomePageProps {
   country?: CountryCode;
@@ -44,6 +46,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onLogoutUser,
   onNavigatePage,
 }) => {
+  const { home } = useCms();
   return (
     <div className="min-h-screen bg-[var(--pobo-bg)] text-[var(--pobo-ink)] flex flex-col">
       <SiteHeader
@@ -57,7 +60,12 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       <main className="w-full flex-1 pb-12">
+        {home.blocks.filter(b => b.visible).map(b =>
+          b.type !== 'events' ? (
+            <HomeBlock key={b.id} block={b} lang={lang} />
+          ) : (
         <RegistrationTab
+          key={b.id}
           country={country}
           lang={lang}
           event={event}
@@ -74,6 +82,8 @@ export const HomePage: React.FC<HomePageProps> = ({
           onOpenLogin={onOpenLogin}
           onOpenUserDashboard={() => onNavigatePage('user')}
         />
+          )
+        )}
       </main>
     </div>
   );

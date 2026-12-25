@@ -298,7 +298,7 @@ export const AdminDetailModal: React.FC<{
                     <div className="font-bold text-sm text-zinc-900 mt-0.5">{p.name}</div>
                     <div className="text-xs text-zinc-500 break-all">{p.email} · {p.wa}</div>
                   </div>
-                  <span className="text-xs font-semibold text-[#ed3237] shrink-0">Lihat Profil →</span>
+                  <span className="text-xs font-semibold text-[var(--pobo-accent)] shrink-0">Lihat Profil →</span>
                 </button>
 
                 <dl className="grid grid-cols-2 gap-3 text-xs">
@@ -401,7 +401,7 @@ export const AdminDetailModal: React.FC<{
                               <div className="text-xs text-zinc-500 truncate">{m.email} · {m.wa}</div>
                             </div>
                           </div>
-                          <span className="text-xs font-semibold text-[#ed3237] shrink-0">Detail →</span>
+                          <span className="text-xs font-semibold text-[var(--pobo-accent)] shrink-0">Detail →</span>
                         </button>
                       </li>
                     ))}
@@ -429,7 +429,7 @@ export const AdminDetailModal: React.FC<{
                             <Pill tone={r.checkedInAt ? 'green' : r.status === 'waiting' ? 'amber' : 'zinc'}>
                               {r.checkedInAt ? 'Hadir' : r.status}
                             </Pill>
-                            <span className="font-semibold text-[#ed3237]">Profil →</span>
+                            <span className="font-semibold text-[var(--pobo-accent)]">Profil →</span>
                           </div>
                         </button>
                       </li>

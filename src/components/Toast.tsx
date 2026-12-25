@@ -23,7 +23,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
           key={toast.id}
           className={`pointer-events-auto p-4 bg-[#0d0d0f] text-white border border-[#262830] border-l-[3px] shadow-2xl flex items-start gap-3 transition-all duration-300 ${
             toast.type === 'error'
-              ? 'border-l-[#ed3237]'
+              ? 'border-l-[color:var(--pobo-accent)]'
               : toast.type === 'success'
                 ? 'border-l-[#10b981]'
                 : toast.type === 'warning'

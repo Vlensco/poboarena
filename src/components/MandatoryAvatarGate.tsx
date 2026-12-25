@@ -109,7 +109,7 @@ export const MandatoryAvatarGate: React.FC = () => {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="w-32 h-32 border-2 border-dashed border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-[#ed3237] transition"
+              className="w-32 h-32 border-2 border-dashed border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] flex flex-col items-center justify-center overflow-hidden cursor-pointer hover:border-[color:var(--pobo-accent)] transition"
             >
               {preview ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -185,7 +185,7 @@ export const MandatoryAvatarGate: React.FC = () => {
           <button
             type="submit"
             disabled={busy}
-            className="w-full min-h-[46px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider cursor-pointer"
+            className="w-full min-h-[46px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider cursor-pointer"
           >
             {busy ? 'Mengunggah Foto…' : 'Simpan Foto & Lanjutkan'}
           </button>

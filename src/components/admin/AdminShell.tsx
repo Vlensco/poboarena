@@ -12,6 +12,7 @@ import {
   Settings,
   LogOut,
   ExternalLink,
+  Palette,
 } from 'lucide-react';
 import { usePoboApp } from '@/context/PoboContext';
 import { FEATURES } from '@/lib/features';
@@ -22,8 +23,9 @@ import { LeaderboardPanel } from './LeaderboardPanel';
 import { AdminAccountSettings } from './AdminAccountSettings';
 import { CheckinScanner } from '../CheckinScanner';
 import { AdminRecap } from '../AdminRecap';
+import { CmsPanel } from './CmsPanel';
 
-export type AdminSection = 'dashboard' | 'events' | 'members' | 'leaderboard' | 'scan' | 'recap' | 'settings';
+export type AdminSection = 'dashboard' | 'events' | 'members' | 'leaderboard' | 'scan' | 'recap' | 'cms' | 'settings';
 
 const NAV: { key: AdminSection; label: string; icon: React.ElementType }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -32,6 +34,7 @@ const NAV: { key: AdminSection; label: string; icon: React.ElementType }[] = [
   { key: 'leaderboard', label: 'Leaderboard', icon: Trophy },
   { key: 'scan', label: 'Scan QR', icon: ScanLine },
   { key: 'recap', label: 'Rekap', icon: BarChart3 },
+  { key: 'cms', label: 'Tampilan', icon: Palette },
   { key: 'settings', label: 'Pengaturan', icon: Settings },
 ];
 
@@ -44,6 +47,8 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 export const AdminShell: React.FC = () => {
   const { handleAdminLogout, navigateToPage, handleSelectEvent, adminProfile } = usePoboApp();
   const [section, setSection] = useState<AdminSection>('dashboard');
+  // The site editor is superadmin-only (the API enforces it too).
+  const navItems = VISIBLE_NAV.filter(item => item.key !== 'cms' || adminProfile?.role === 'superadmin');
 
   useIsomorphicLayoutEffect(() => {
     try {
@@ -97,7 +102,7 @@ export const AdminShell: React.FC = () => {
           Admin Console{adminProfile ? ` · ${adminProfile.role === 'superadmin' ? 'Superadmin' : adminProfile.username}` : ''}
         </div>
         <nav className="flex-1 space-y-1" aria-label="Menu admin">
-          {VISIBLE_NAV.map(({ key, label, icon: Icon }) => (
+          {navItems.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
@@ -146,6 +151,7 @@ export const AdminShell: React.FC = () => {
         {FEATURES.pointsSystem && section === 'leaderboard' && <LeaderboardPanel />}
         {section === 'scan' && <CheckinScanner />}
         {section === 'recap' && <AdminRecap />}
+        {section === 'cms' && <CmsPanel />}
         {section === 'settings' && <AdminAccountSettings />}
       </main>
 
@@ -154,13 +160,13 @@ export const AdminShell: React.FC = () => {
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-zinc-200 flex overflow-x-auto pb-[env(safe-area-inset-bottom)]"
         aria-label="Menu admin"
       >
-        {VISIBLE_NAV.map(({ key, label, icon: Icon }) => (
+        {navItems.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => changeSection(key)}
             aria-current={section === key ? 'page' : undefined}
-            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium cursor-pointer ${section === key ? 'text-[#ed3237]' : 'text-zinc-500'
+            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium cursor-pointer ${section === key ? 'text-[var(--pobo-accent)]' : 'text-zinc-500'
               }`}
           >
             <Icon className="w-5 h-5" strokeWidth={1.75} />

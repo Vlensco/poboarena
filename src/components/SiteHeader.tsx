@@ -6,7 +6,8 @@ import { CountryCode, LocaleLang, UserAccount } from '../types';
 import { usePoboApp } from '../context/PoboContext';
 import { getCopy } from '../lib/i18n';
 import { PoboLogo } from './PoboLogo';
-import { ACADEMY_WA_URL, COMMUNITY_GROUPS } from '../lib/contact';
+import { useCms } from './CmsProvider';
+import { COMMUNITY_MENU_URL, pickLang } from '../lib/cms';
 
 export type HeaderActivePage = 'home' | 'archive' | 'event-detail' | 'user' | 'admin' | 'info';
 
@@ -45,7 +46,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
 
   const navBtnClass = (isActive: boolean) =>
     `px-2.5 lg:px-3 h-8 lg:h-10 inline-flex items-center text-xs font-semibold uppercase tracking-wider transition whitespace-nowrap cursor-pointer border-b-2 ${isActive
-      ? 'text-white border-[#ed3237]'
+      ? 'text-white border-[color:var(--pobo-accent)]'
       : 'text-[#b4b4bc] hover:text-white border-transparent'
     }`;
 
@@ -58,14 +59,31 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [communityOpen]);
 
+  const { nav } = useCms();
+  const communityItem = nav.menu.find(m => m.url === COMMUNITY_MENU_URL);
   const externalNav = (
     <>
-      <button type="button" onClick={() => setCommunityOpen(true)} className={navBtnClass(false)}>
-        {copy.navCommunity}
-      </button>
-      <a href={ACADEMY_WA_URL} target="_blank" rel="noopener noreferrer" className={navBtnClass(false)}>
-        {copy.navAcademy}
-      </a>
+      {nav.menu.map((m, i) => {
+        const label = pickLang(activeLang, m.label, m.labelEn);
+        if (m.url === COMMUNITY_MENU_URL) {
+          return (
+            <button key={i} type="button" onClick={() => setCommunityOpen(true)} className={navBtnClass(false)}>
+              {label}
+            </button>
+          );
+        }
+        const external = /^https?:/i.test(m.url);
+        return (
+          <a
+            key={i}
+            href={m.url}
+            {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            className={navBtnClass(false)}
+          >
+            {label}
+          </a>
+        );
+      })}
     </>
   );
 
@@ -235,7 +253,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
                     onOpenLogin();
                   }
                 }}
-                className="hidden sm:block h-10 bg-[#d12328] hover:bg-[#b51c20] text-white px-4 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:block h-10 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white px-4 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copy.btnSignUp}
               </button>
@@ -330,7 +348,7 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
           >
             <div className="flex items-start justify-between gap-3 mb-1">
               <h2 id="community-title" className="text-sm font-bold uppercase tracking-wider">
-                {copy.navCommunity}
+                {communityItem ? pickLang(activeLang, communityItem.label, communityItem.labelEn) : 'Community'}
               </h2>
               <button
                 type="button"
@@ -344,17 +362,17 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({
             </div>
             <p className="text-xs text-[#b4b4bc] mb-4">{copy.communityPick}</p>
             <div className="grid gap-2">
-              {COMMUNITY_GROUPS.map(g => (
+              {nav.community.map((g, i) => (
                 <a
-                  key={g.label}
+                  key={i}
                   href={g.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setCommunityOpen(false)}
                   className="flex items-center gap-3 h-12 px-4 border border-[#2c2e38] hover:border-white text-sm font-semibold transition-colors"
                 >
-                  <span aria-hidden="true">{g.flag}</span>
-                  {g.label}
+                  {g.flag && <span aria-hidden="true">{g.flag}</span>}
+                  {pickLang(activeLang, g.label, g.labelEn)}
                 </a>
               ))}
             </div>

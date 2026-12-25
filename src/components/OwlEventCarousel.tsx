@@ -103,7 +103,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2.5">
             <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="w-8 h-1.5 bg-[#ed3237] pobo-slash-bar inline-block" />
+              <span className="w-8 h-1.5 bg-[var(--pobo-accent)] pobo-slash-bar inline-block" />
               <span className="w-2.5 h-1.5 bg-[#4b4b52] pobo-slash-bar inline-block" />
             </div>
             <div className="pobo-mono text-[11px] uppercase tracking-[0.25em] text-[#b4b4bc]">
@@ -111,7 +111,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
             </div>
             <h1 className="pobo-display pobo-scoreboard-code font-bold uppercase text-white">
               {copy.carouselTitle}
-              <span className="text-[#ed3237]">.</span>
+              <span className="text-[var(--pobo-accent)]">.</span>
             </h1>
           </div>
 
@@ -125,7 +125,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                     onClick={() => setActiveIndex(idx)}
                     aria-label={`Slide ${idx + 1}`}
                     className={`h-1.5 pobo-slash-bar transition-all duration-300 cursor-pointer ${
-                      idx === safeIndex ? 'w-8 bg-[#ed3237]' : 'w-3 bg-[#2c2e38] hover:bg-[#525666]'
+                      idx === safeIndex ? 'w-8 bg-[var(--pobo-accent)]' : 'w-3 bg-[#2c2e38] hover:bg-[#525666]'
                     }`}
                   />
                 ))}
@@ -266,7 +266,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                                 e.stopPropagation();
                                 onSelectEventPopup(evt);
                               }}
-                              className="h-11 px-5 bg-[#d12328] hover:bg-[#b51c20] text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer"
+                              className="h-11 px-5 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white text-xs font-bold uppercase tracking-[0.12em] transition-colors inline-flex items-center gap-2 cursor-pointer"
                             >
                               <span>
                                 {joined
@@ -351,7 +351,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                                 className={`h-2.5 pobo-slash-bar transition-colors ${
                                   isFilled
                                     ? isLastActive
-                                      ? 'bg-[#ed3237]'
+                                      ? 'bg-[var(--pobo-accent)]'
                                       : 'bg-[#10b981]'
                                     : 'bg-[#262830]'
                                 }`}
@@ -391,11 +391,11 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={e => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 hover:text-[#ed3237] transition-colors max-w-full"
+                              className="inline-flex items-center gap-1 hover:text-[var(--pobo-accent)] transition-colors max-w-full"
                               title="Buka lokasi di Google Maps"
                             >
                               <span className="truncate">{evt.venue}</span>
-                              <ExternalLink className="w-3 h-3 shrink-0 text-[#ed3237]" strokeWidth={2} />
+                              <ExternalLink className="w-3 h-3 shrink-0 text-[var(--pobo-accent)]" strokeWidth={2} />
                             </a>
                           ) : (
                             evt.venue
@@ -406,7 +406,7 @@ export const OwlEventCarousel: React.FC<OwlEventCarouselProps> = ({
                         <dt className="pobo-mono text-[10px] uppercase tracking-[0.22em] text-[#8e909c]">
                           {copy.startsFrom}
                         </dt>
-                        <dd className="text-sm sm:text-base font-bold text-[#ed3237] pobo-mono mt-0.5">
+                        <dd className="text-sm sm:text-base font-bold text-[var(--pobo-accent)] pobo-mono mt-0.5">
                           {formatEventPrice(evt.price, evtCountry)}{' '}
                           <span className="text-[11px] font-medium text-[#b4b4bc]">
                             {isTournament ? copy.perTeam : isSeminar ? copy.perParticipant : copy.perPlayer}

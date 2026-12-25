@@ -208,7 +208,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         <div className="p-6 space-y-4">
           {/* Context Banner when triggered from an Event */}
           {targetEvent && authView !== 'admin' && (
-            <div className="pobo-subsurface border-l-[3px] border-l-[#ed3237] p-3.5 space-y-1">
+            <div className="pobo-subsurface border-l-[3px] border-l-[color:var(--pobo-accent)] p-3.5 space-y-1">
               <span className="pobo-mono text-[10px] font-bold uppercase tracking-wider text-[var(--pobo-accent-ink)] block">
                 Pendaftaran Event
               </span>
@@ -282,7 +282,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 <button
                   type="submit"
                   disabled={adminBusy || adminCaptchaPending}
-                  className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
                   <span>{adminBusy ? 'Mengirim OTP…' : 'Kirim Kode OTP'}</span>
@@ -339,7 +339,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 <button
                   type="submit"
                   disabled={adminBusy || adminOtp.length !== 6}
-                  className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <span>{adminBusy ? 'Memverifikasi…' : 'Verifikasi & Masuk Admin'}</span>
                   <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />

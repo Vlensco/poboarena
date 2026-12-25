@@ -1849,7 +1849,7 @@ export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ child
     >
       <div
         data-pobo-theme={contentTheme}
-        className="pobo-root min-h-screen flex flex-col font-sans selection:bg-[#ed3237] selection:text-white"
+        className="pobo-root min-h-screen flex flex-col font-sans selection:bg-[var(--pobo-accent)] selection:text-white"
       >
         <ScrollProgressBar />
         <CustomReloadOverlay isReloading={isCustomReloading} onTriggerReload={triggerCustomReload} />

@@ -3,20 +3,14 @@
 import React from 'react';
 import { usePoboApp } from '@/context/PoboContext';
 import { SiteHeader } from './SiteHeader';
-import { CONTACT_WA, CONTACT_WA_URL } from '@/lib/contact';
+import { useCms } from './CmsProvider';
+import { waNumberToUrl } from '@/lib/cms';
 
-export interface PolicySection {
-  heading: string;
-  items: string[];
-}
-
-/** Static legal page (Terms, Refund) with the site header; the footer comes from the app shell. */
-export const PolicyPage: React.FC<{ title: string; updated: string; intro: string; sections: PolicySection[] }> = ({
-  title,
-  updated,
-  intro,
-  sections,
-}) => {
+/** Legal page (Terms, Refund) edited in the admin CMS; the footer comes from the app shell. */
+export const PolicyPage: React.FC<{ page: 'terms' | 'refund' }> = ({ page }) => {
+  const cms = useCms();
+  const { title, updated, intro, sections } = cms.pages[page];
+  const contactWa = cms.nav.contactWa;
   const { isAdminLoggedIn, currentUserAccount, openAuthModal, handleUserLogout, navigateToPage } = usePoboApp();
   return (
     <div className="min-h-screen bg-[var(--pobo-bg)] text-[var(--pobo-ink)] flex flex-col">
@@ -34,15 +28,15 @@ export const PolicyPage: React.FC<{ title: string; updated: string; intro: strin
         <p className="pobo-mono text-[11px] uppercase tracking-[0.2em] text-[var(--pobo-ink-muted)] mt-2">
           Terakhir diperbarui: {updated}
         </p>
-        <p className="mt-6 text-sm leading-relaxed text-[var(--pobo-ink-muted)]">{intro}</p>
+        {intro && <p className="mt-6 text-sm leading-relaxed text-[var(--pobo-ink-muted)] whitespace-pre-line">{intro}</p>}
         {sections.map((s, i) => (
-          <section key={s.heading} className="mt-8">
+          <section key={i} className="mt-8">
             <h2 className="text-base font-bold text-[var(--pobo-ink)]">
               {i + 1}. {s.heading}
             </h2>
             <ul className="mt-3 space-y-2 list-disc pl-5 text-sm leading-relaxed text-[var(--pobo-ink-muted)]">
-              {s.items.map(item => (
-                <li key={item}>{item}</li>
+              {s.items.map((item, j) => (
+                <li key={j}>{item}</li>
               ))}
             </ul>
           </section>
@@ -51,11 +45,11 @@ export const PolicyPage: React.FC<{ title: string; updated: string; intro: strin
           <h2 className="font-bold text-[var(--pobo-ink)]">Hubungi Kami</h2>
           <p className="mt-2 text-[var(--pobo-ink-muted)]">
             Pertanyaan, keluhan, atau pengajuan refund:{' '}
-            <a href={CONTACT_WA_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#ed3237] hover:underline">
-              WhatsApp {CONTACT_WA}
+            <a href={waNumberToUrl(contactWa)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[var(--pobo-accent)] hover:underline">
+              WhatsApp {contactWa}
             </a>{' '}
             · Website{' '}
-            <a href="https://pobosportswear.com/" className="font-semibold text-[#ed3237] hover:underline">
+            <a href="https://pobosportswear.com/" className="font-semibold text-[var(--pobo-accent)] hover:underline">
               pobosportswear.com
             </a>
           </p>

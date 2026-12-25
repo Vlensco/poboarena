@@ -61,7 +61,7 @@ export default function CountryUserDashboardRoutePage() {
           <button
             type="button"
             onClick={() => openAuthModal({ mode: 'login' })}
-            className="min-h-[44px] px-5 bg-[#d12328] hover:bg-[#b51c20] text-white font-bold text-xs uppercase tracking-wider cursor-pointer"
+            className="min-h-[44px] px-5 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold text-xs uppercase tracking-wider cursor-pointer"
           >
             Masuk / Daftar
           </button>

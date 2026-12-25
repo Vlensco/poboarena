@@ -43,7 +43,7 @@ export const LeaderboardPanel: React.FC = () => {
                       <div><div className="font-medium">{r.name}</div><div className="text-xs text-zinc-500">{POSITION_LABEL[r.position]}</div></div>
                     </div>
                   </td>
-                  <td className={`${tdCls} font-bold text-[#ed3237]`}>{r.points}</td>
+                  <td className={`${tdCls} font-bold text-[var(--pobo-accent)]`}>{r.points}</td>
                   <td className={tdCls}>{r.events}</td>
                   <td className={tdCls}>{r.attended}</td>
                   <td className={tdCls}>{r.wins}</td>

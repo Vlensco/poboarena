@@ -191,7 +191,7 @@ export default function AdminRoutePage() {
                 <button
                   type="submit"
                   disabled={busy || captchaPending}
-                  className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Mail className="w-3.5 h-3.5" strokeWidth={1.75} />
                   {busy ? 'Mengirim OTP…' : 'Kirim Kode OTP'}
@@ -235,7 +235,7 @@ export default function AdminRoutePage() {
                 <button
                   type="submit"
                   disabled={busy || otpCode.length !== 6}
-                  className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
                   {busy ? 'Memverifikasi OTP…' : 'Verifikasi & Masuk Admin'}

@@ -53,7 +53,7 @@ export default function CountryArchiveRoutePage() {
               <button
                 type="button"
                 onClick={() => openAuthModal({ mode: 'login' })}
-                className="min-h-[42px] px-5 bg-[#d12328] hover:bg-[#b51c20] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+                className="min-h-[42px] px-5 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
               >
                 Masuk / Daftar
               </button>

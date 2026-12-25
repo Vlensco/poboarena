@@ -1,4 +1,4 @@
-import { CountryCode, LocaleLang, MatchdayEvent } from '../types';
+import type { CountryCode, LocaleLang, MatchdayEvent } from '../types';
 
 export const SUPPORTED_COUNTRIES: CountryCode[] = ['id', 'sg', 'my'];
 
@@ -129,8 +129,6 @@ export function getCategoryLabel(
 export const TRANSLATIONS = {
   id: {
     navEvents: 'Event',
-    navCommunity: 'Community',
-    navAcademy: 'Academy',
     communityPick: 'Pilih grup WhatsApp komunitas sesuai negaramu.',
     navArchive: 'Arsip',
     navMyAccount: 'Akun Saya',
@@ -242,15 +240,10 @@ export const TRANSLATIONS = {
     footerRegions: 'Wilayah Aktif',
     footerPayments: 'Metode Pembayaran',
     footerHelp: 'Bantuan',
-    footerContact: 'Hubungi Kami (WhatsApp)',
-    footerTerms: 'Syarat & Ketentuan',
-    footerRefund: 'Kebijakan Refund',
     breadcrumbEvent: 'Jelajah Event',
   },
   en: {
     navEvents: 'Events',
-    navCommunity: 'Community',
-    navAcademy: 'Academy',
     communityPick: 'Choose the community WhatsApp group for your country.',
     navArchive: 'Archive',
     navMyAccount: 'My Account',
@@ -362,15 +355,29 @@ export const TRANSLATIONS = {
     footerRegions: 'Active Regions',
     footerPayments: 'Payment Methods',
     footerHelp: 'Help',
-    footerContact: 'Contact Us (WhatsApp)',
-    footerTerms: 'Terms & Conditions',
-    footerRefund: 'Refund Policy',
     breadcrumbEvent: 'Explore Events',
   },
 } as const;
 
 export type AppCopy = (typeof TRANSLATIONS)['id'];
 
-export function getCopy(lang: LocaleLang): (typeof TRANSLATIONS)[LocaleLang] {
-  return TRANSLATIONS[lang] || TRANSLATIONS.id;
+type Copy = (typeof TRANSLATIONS)[LocaleLang];
+let copyOverrides: Partial<Record<LocaleLang, Record<string, string>>> = {};
+const mergedCopy = new Map<LocaleLang, Copy>();
+
+/** Admin-edited texts from the CMS; replaces any built-in string with the same key. */
+export function setCopyOverrides(next: Partial<Record<LocaleLang, Record<string, string>>>) {
+  if (next === copyOverrides) return;
+  copyOverrides = next;
+  mergedCopy.clear();
+}
+
+export function getCopy(lang: LocaleLang): Copy {
+  const l: LocaleLang = TRANSLATIONS[lang] ? lang : 'id';
+  let copy = mergedCopy.get(l);
+  if (!copy) {
+    copy = { ...TRANSLATIONS[l], ...copyOverrides[l] } as Copy;
+    mergedCopy.set(l, copy);
+  }
+  return copy;
 }

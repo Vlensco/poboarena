@@ -41,7 +41,7 @@ export const HomePageSkeleton: React.FC<{ withHeader?: boolean }> = ({ withHeade
           </div>
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5">
             <div className="h-10 sm:w-28 pobo-skeleton-dark" />
-            <div className="h-10 sm:w-32 bg-[#ed3237]/30" />
+            <div className="h-10 sm:w-32 bg-[var(--pobo-accent)]/30" />
           </div>
         </div>
       </div>

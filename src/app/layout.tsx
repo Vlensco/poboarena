@@ -1,28 +1,39 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { PoboAppProvider } from '@/context/PoboContext';
+import { CmsProvider } from '@/components/CmsProvider';
+import { cmsThemeCss, DEFAULT_CMS, type CmsConfig } from '@/lib/cms';
+import { getCms } from '@/lib/repo';
 
-export const metadata: Metadata = {
-  title: 'POBO Arena - Event Sepak Bola POBO Sportswear',
-  description:
-    'Daftar matchday sepak bola POBO Arena: pilih event, bayar online, dapatkan tiket QR, dan pantau skor, klasemen, serta leaderboard pemain.',
-  openGraph: {
-    title: 'POBO Arena - Event Sepak Bola POBO Sportswear',
-    description:
-      'Daftar matchday sepak bola POBO Arena: pilih event, bayar online, dapatkan tiket QR, dan pantau skor, klasemen, serta leaderboard pemain.',
-    siteName: 'POBO Arena',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-  },
-};
+// Content comes from the admin CMS, so every request reads the current version.
+export const dynamic = 'force-dynamic';
 
-export default function RootLayout({
+async function loadCms(): Promise<CmsConfig> {
+  try {
+    return await getCms();
+  } catch (err) {
+    console.error('[cms] falling back to defaults:', err);
+    return DEFAULT_CMS;
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo } = await loadCms();
+  return {
+    title: seo.title,
+    description: seo.description,
+    openGraph: { title: seo.title, description: seo.description, siteName: 'POBO Arena', type: 'website' },
+    twitter: { card: 'summary_large_image' },
+  };
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cms = await loadCms();
+  const themeCss = cmsThemeCss(cms.theme);
   return (
     <html lang="id">
       <head>
@@ -33,8 +44,11 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#0d0d0f] text-[#111113] font-sans antialiased min-h-screen selection:bg-[#ed3237] selection:text-white">
-        <PoboAppProvider>{children}</PoboAppProvider>
+      <body className="bg-[#0d0d0f] text-[#111113] font-sans antialiased min-h-screen selection:bg-[var(--pobo-accent)] selection:text-white">
+        {themeCss && <style dangerouslySetInnerHTML={{ __html: themeCss }} />}
+        <CmsProvider value={cms}>
+          <PoboAppProvider>{children}</PoboAppProvider>
+        </CmsProvider>
       </body>
     </html>
   );

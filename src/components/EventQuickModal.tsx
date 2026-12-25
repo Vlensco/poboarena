@@ -261,7 +261,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
               <span className="pobo-mono text-[10px] font-semibold uppercase tracking-[0.18em] px-2.5 py-1 bg-[#0d0d0f]/90 border border-[#30333d] text-white">
                 {getCategoryLabel(event.category, event.title, lang)}
               </span>
-              <span className="pobo-mono text-xs font-bold px-2.5 py-1 bg-[#d12328] text-white">
+              <span className="pobo-mono text-xs font-bold px-2.5 py-1 bg-[var(--pobo-accent-cta)] text-white">
                 {formatEventPrice(event.price, evtCountry)}{' '}
                 {isTournament ? copy.perTeam : isSeminar ? copy.perParticipant : copy.perPlayer}
               </span>
@@ -301,10 +301,10 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                 href={buildGoogleMapsUrl(event)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 text-[var(--pobo-ink)] hover:text-[#ed3237] underline decoration-dotted underline-offset-2"
+                className="flex items-center gap-1.5 text-[var(--pobo-ink)] hover:text-[var(--pobo-accent)] underline decoration-dotted underline-offset-2"
                 title="Buka di Google Maps"
               >
-                <MapPin className="w-3.5 h-3.5 text-[#ed3237] shrink-0" strokeWidth={1.75} />
+                <MapPin className="w-3.5 h-3.5 text-[var(--pobo-accent)] shrink-0" strokeWidth={1.75} />
                 <span>{event.venue}</span>
                 <ExternalLink className="w-3 h-3 shrink-0" strokeWidth={1.75} />
               </a>
@@ -338,7 +338,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
               </div>
               <div className="h-1.5 w-full bg-[var(--pobo-border)] overflow-hidden">
                 <div
-                  className="h-full bg-[#ed3237] pobo-slash-bar transition-all duration-300"
+                  className="h-full bg-[var(--pobo-accent)] pobo-slash-bar transition-all duration-300"
                   style={{ width: `${quotaPct}%` }}
                 />
               </div>
@@ -372,7 +372,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
               <button
                 type="button"
                 onClick={handleDirectGoDetail}
-                className="w-full min-h-[42px] bg-[#d12328] hover:bg-[#b51c20] text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer"
+                className="w-full min-h-[42px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold text-xs uppercase tracking-wider transition cursor-pointer"
               >
                 {copy.viewRecapGallery}
               </button>
@@ -392,7 +392,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
               </button>
             </div>
           ) : isClosed || isFull ? (
-            <div className="pobo-subsurface border-l-[3px] border-l-[#ed3237] p-4 space-y-2 text-xs">
+            <div className="pobo-subsurface border-l-[3px] border-l-[color:var(--pobo-accent)] p-4 space-y-2 text-xs">
               <p className="font-bold text-[var(--pobo-ink)] uppercase pobo-mono">
                 {isClosed
                   ? lang === 'en'
@@ -537,7 +537,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                       type="button"
                       disabled={isFull}
                       onClick={handleRegisterTeamPay}
-                      className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span>
                         {isFull
@@ -569,7 +569,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                       type="button"
                       disabled={isJoiningTeam || !inviteCodeInput.trim()}
                       onClick={handleJoinByInvite}
-                      className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span>
                         {isJoiningTeam ? 'Memproses...' : 'Gabung Tim via Invite (Gratis — Dibayar Captain)'}
@@ -705,7 +705,7 @@ export const EventQuickModal: React.FC<EventQuickModalProps> = ({
                   handleCloseAll();
                   onProceedToPayment(targetEvt, chosenPos);
                 }}
-                className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <span>
                   {isFull

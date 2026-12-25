@@ -39,7 +39,7 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
             {confirmed.length}
             <span className="text-base text-zinc-400">/{capacity}</span>
           </div>
-          <div className="text-[11px] text-[#ed3237] font-semibold mt-0.5">Lihat detail →</div>
+          <div className="text-[11px] text-[var(--pobo-accent)] font-semibold mt-0.5">Lihat detail →</div>
         </button>
 
         <button
@@ -57,7 +57,7 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
         >
           <div className="text-xs font-medium text-zinc-500">Sudah check-in</div>
           <div className="text-2xl font-bold text-zinc-900 tracking-tight mt-1">{s?.checkedIn ?? 0}</div>
-          <div className="text-[11px] text-[#ed3237] font-semibold mt-0.5">Lihat detail →</div>
+          <div className="text-[11px] text-[var(--pobo-accent)] font-semibold mt-0.5">Lihat detail →</div>
         </button>
 
         <button
@@ -67,7 +67,7 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-zinc-500">Harga tiket</span>
-            <span className="text-[11px] font-semibold text-[#ed3237]">Ubah</span>
+            <span className="text-[11px] font-semibold text-[var(--pobo-accent)]">Ubah</span>
           </div>
           <div className="text-xl sm:text-2xl font-bold text-zinc-900 tracking-tight mt-1 break-words">{money(evt.price, evt.currency)}</div>
           <div className="text-xs text-zinc-400 mt-0.5">per peserta</div>
@@ -98,7 +98,7 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
         <Card className="p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-zinc-900">Slot per posisi (Acak Tim)</h3>
-            <button type="button" onClick={() => onGo('settings')} className="text-sm text-[#ed3237] font-semibold cursor-pointer">
+            <button type="button" onClick={() => onGo('settings')} className="text-sm text-[var(--pobo-accent)] font-semibold cursor-pointer">
               Ubah kuota
             </button>
           </div>
@@ -137,7 +137,7 @@ export const EventOverview: React.FC<{ onGo: (tab: string) => void }> = ({ onGo 
       <Card className="p-5">
         <div className="flex items-center justify-between mb-3">
           <h3 className="font-semibold text-zinc-900">Pendaftar terbaru (Klik untuk profil)</h3>
-          <button type="button" onClick={() => onGo('participants')} className="text-sm text-[#ed3237] font-semibold cursor-pointer">
+          <button type="button" onClick={() => onGo('participants')} className="text-sm text-[var(--pobo-accent)] font-semibold cursor-pointer">
             Lihat semua ({regs.length})
           </button>
         </div>

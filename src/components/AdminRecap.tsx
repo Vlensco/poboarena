@@ -190,7 +190,7 @@ export const AdminRecap: React.FC = () => {
             type="button"
             disabled={exportingPdf}
             onClick={() => void handleExportPdf()}
-            className="min-h-[38px] px-3.5 bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[38px] px-3.5 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white text-xs font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" /> {exportingPdf ? 'Membuat PDF…' : 'PDF'}
           </button>
@@ -517,7 +517,7 @@ export const AdminRecap: React.FC = () => {
                     }}
                   >
                     {r.amount != null ? (
-                      <span className={r.orderId ? 'underline decoration-dotted text-[#ed3237] font-semibold' : ''}>
+                      <span className={r.orderId ? 'underline decoration-dotted text-[var(--pobo-accent)] font-semibold' : ''}>
                         {money(r.amount, r.currency || 'IDR')} · {r.paymentStatus}
                       </span>
                     ) : '—'}
@@ -549,7 +549,7 @@ export const AdminRecap: React.FC = () => {
                   onClick={() => setDetailTarget({ kind: 'payment', orderId: p.orderId })}
                   className="hover:bg-[var(--pobo-surface)] cursor-pointer transition"
                 >
-                  <td className={`${td} pobo-mono font-semibold text-[#ed3237]`}>{p.orderId}</td>
+                  <td className={`${td} pobo-mono font-semibold text-[var(--pobo-accent)]`}>{p.orderId}</td>
                   <td
                     className={`${td} font-semibold hover:underline`}
                     onClick={e => {

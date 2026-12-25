@@ -311,7 +311,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <span className="text-sm font-semibold text-zinc-900 flex items-center gap-1.5">
-            <MapPin className="w-4 h-4 text-[#ed3237]" /> Lokasi Event &amp; Google Maps
+            <MapPin className="w-4 h-4 text-[var(--pobo-accent)]" /> Lokasi Event &amp; Google Maps
           </span>
           <p className="text-xs text-zinc-500">
             Cari nama lapangan, tempel link Google Maps, atau klik langsung di peta untuk menaruh pin lokasi.
@@ -394,7 +394,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
                   onClick={() => selectPlace(r)}
                   className="w-full text-left px-3.5 py-2.5 hover:bg-zinc-50 flex items-start gap-2.5 cursor-pointer transition"
                 >
-                  <MapPin className="w-4 h-4 text-[#ed3237] shrink-0 mt-0.5" />
+                  <MapPin className="w-4 h-4 text-[var(--pobo-accent)] shrink-0 mt-0.5" />
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-zinc-900 truncate">{r.name}</div>
                     <div className="text-[11px] text-zinc-500 line-clamp-2">{r.address}</div>
@@ -463,7 +463,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
                     {value.venue}
                   </span>
                 )}
-                <div className="w-8 h-8 rounded-full bg-[#ed3237] border-2 border-white shadow-lg flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-[var(--pobo-accent)] border-2 border-white shadow-lg flex items-center justify-center">
                   <MapPin className="w-4 h-4 text-white" strokeWidth={2.5} />
                 </div>
               </div>
@@ -478,7 +478,7 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
               </>
             ) : (
               <>
-                <MapIcon className="w-3.5 h-3.5 text-[#ed3237]" /> Klik untuk menaruh pin · Geser untuk pindah · Scroll / 2 jari untuk zoom
+                <MapIcon className="w-3.5 h-3.5 text-[var(--pobo-accent)]" /> Klik untuk menaruh pin · Geser untuk pindah · Scroll / 2 jari untuk zoom
               </>
             )}
           </div>
@@ -572,9 +572,9 @@ export const VenueMapPicker: React.FC<VenueMapPickerProps> = ({ value, onChange 
             href={googleMapsLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-300 hover:border-[#ed3237] text-zinc-900 font-semibold text-xs shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-zinc-300 hover:border-[color:var(--pobo-accent)] text-zinc-900 font-semibold text-xs shrink-0"
           >
-            <MapPin className="w-3.5 h-3.5 text-[#ed3237]" />
+            <MapPin className="w-3.5 h-3.5 text-[var(--pobo-accent)]" />
             <span>Buka di Google Maps</span>
             <ExternalLink className="w-3 h-3 text-zinc-500" />
           </a>

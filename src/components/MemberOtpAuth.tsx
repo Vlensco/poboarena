@@ -28,7 +28,7 @@ interface Props {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const labelCls = 'block pobo-mono text-[11px] uppercase tracking-wider font-semibold text-[var(--pobo-ink)] mb-1';
 const btnCls =
-  'w-full min-h-[46px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer';
+  'w-full min-h-[46px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-60 text-white font-bold text-xs uppercase tracking-wider transition inline-flex items-center justify-center gap-1.5 cursor-pointer';
 
 /** Passwordless member sign-in / sign-up: email -> Gmail OTP -> (new members only) profile + mandatory face photo & shirt size. */
 export const MemberOtpAuth: React.FC<Props> = ({
@@ -151,7 +151,7 @@ export const MemberOtpAuth: React.FC<Props> = ({
                 : 'Kami kirim kode 6 digit ke email kamu. Tanpa password. Belum punya akun? Isi profil setelah kode diverifikasi.'}
             </p>
           </div>
-          {error && <p role="alert" className="text-xs font-semibold text-[#d12328]">{error}</p>}
+          {error && <p role="alert" className="text-xs font-semibold text-[var(--pobo-accent-cta)]">{error}</p>}
           <button type="submit" disabled={busy} className={btnCls}>
             <Mail className="w-4 h-4" strokeWidth={1.75} />
             <span>{busy ? (en ? 'Signing in…' : 'Memproses…') : en ? 'Send OTP code' : 'Kirim kode OTP'}</span>
@@ -176,7 +176,7 @@ export const MemberOtpAuth: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
-                className="w-16 h-16 border-2 border-dashed border-[var(--pobo-border-strong)] bg-[var(--pobo-bg)] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:border-[#ed3237]"
+                className="w-16 h-16 border-2 border-dashed border-[var(--pobo-border-strong)] bg-[var(--pobo-bg)] flex items-center justify-center overflow-hidden shrink-0 cursor-pointer hover:border-[color:var(--pobo-accent)]"
               >
                 {avatarPreview ? (
                   // eslint-disable-next-line @next/next/no-img-element

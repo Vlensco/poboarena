@@ -180,7 +180,7 @@ export const EventPhotos: React.FC = () => {
               href={evt.driveFolderUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#ed3237] font-semibold underline shrink-0 inline-flex items-center gap-1"
+              className="text-[var(--pobo-accent)] font-semibold underline shrink-0 inline-flex items-center gap-1"
             >
               Buka Folder Drive <ExternalLink className="w-3 h-3" />
             </a>
@@ -236,7 +236,7 @@ export const EventPhotos: React.FC = () => {
             {photos.map((url, idx) => (
               <li
                 key={`${url}-${idx}`}
-                className={`relative group aspect-square rounded-lg overflow-hidden bg-zinc-100 border ${checked.has(url) ? 'border-[#ed3237] ring-2 ring-[#ed3237]' : 'border-zinc-200'}`}
+                className={`relative group aspect-square rounded-lg overflow-hidden bg-zinc-100 border ${checked.has(url) ? 'border-[color:var(--pobo-accent)] ring-2 ring-[color:var(--pobo-accent)]' : 'border-zinc-200'}`}
               >
                 <button
                   type="button"
@@ -253,7 +253,7 @@ export const EventPhotos: React.FC = () => {
                   aria-checked={checked.has(url)}
                   aria-label={`Pilih foto #${idx + 1}`}
                   onClick={() => toggleChecked(url)}
-                  className={`absolute top-1.5 left-1.5 w-8 h-8 rounded-md border-2 flex items-center justify-center cursor-pointer transition ${checked.has(url) ? 'bg-[#ed3237] border-[#ed3237] text-white' : 'bg-white/90 border-zinc-300 text-transparent'}`}
+                  className={`absolute top-1.5 left-1.5 w-8 h-8 rounded-md border-2 flex items-center justify-center cursor-pointer transition ${checked.has(url) ? 'bg-[var(--pobo-accent)] border-[color:var(--pobo-accent)] text-white' : 'bg-white/90 border-zinc-300 text-transparent'}`}
                 >
                   <Check className="w-4 h-4" strokeWidth={3} />
                 </button>
@@ -351,7 +351,7 @@ export const EventPhotos: React.FC = () => {
               <button
                 type="button"
                 onClick={() => remove(activePhoto)}
-                className="px-3 py-2 bg-[#d12328] hover:bg-[#b51c20] text-white font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-2 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} /> Hapus
               </button>

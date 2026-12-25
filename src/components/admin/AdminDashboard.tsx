@@ -379,7 +379,7 @@ export const AdminDashboard: React.FC<{
           className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500 flex justify-between">
-            <span>Member</span><span className="text-[#ed3237]">Detail →</span>
+            <span>Member</span><span className="text-[var(--pobo-accent)]">Detail →</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-1">{adminRecap ? stats.totalMembers : '—'}</div>
           <div className="text-[11px] text-zinc-400 mt-0.5">Akun terdaftar</div>
@@ -399,7 +399,7 @@ export const AdminDashboard: React.FC<{
           className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500 flex justify-between">
-            <span>Terkonfirmasi</span><span className="text-[#ed3237]">Detail →</span>
+            <span>Terkonfirmasi</span><span className="text-[var(--pobo-accent)]">Detail →</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-1">{stats.confirmedCount}</div>
           <div className="text-[11px] text-zinc-400 mt-0.5">Peserta aktif</div>
@@ -419,7 +419,7 @@ export const AdminDashboard: React.FC<{
           className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500 flex justify-between">
-            <span>Sudah Check-in</span><span className="text-[#ed3237]">Detail →</span>
+            <span>Sudah Check-in</span><span className="text-[var(--pobo-accent)]">Detail →</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-1">{stats.checkedInCount}</div>
           <div className="text-[11px] text-zinc-400 mt-0.5">Dari {stats.confirmedCount} peserta</div>
@@ -439,7 +439,7 @@ export const AdminDashboard: React.FC<{
           className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500 flex justify-between">
-            <span>Pendapatan (Sukses)</span><span className="text-[#ed3237]">Detail →</span>
+            <span>Pendapatan (Sukses)</span><span className="text-[var(--pobo-accent)]">Detail →</span>
           </div>
           <div className="text-xl sm:text-2xl font-bold text-zinc-900 mt-1 break-words">{money(stats.paidTotalIdr)}</div>
           <div className="text-[11px] text-emerald-700 font-semibold mt-0.5">{stats.paidCount} transaksi lunas ({stats.successRatePct}%)</div>
@@ -459,7 +459,7 @@ export const AdminDashboard: React.FC<{
           className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500 flex justify-between">
-            <span>Bayar Idle / Menunggu</span><span className="text-[#ed3237]">Detail →</span>
+            <span>Bayar Idle / Menunggu</span><span className="text-[var(--pobo-accent)]">Detail →</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-1">{stats.idleCount}</div>
           <div className="text-[11px] text-amber-700 font-semibold mt-0.5">{money(stats.idleTotalIdr)}</div>
@@ -479,7 +479,7 @@ export const AdminDashboard: React.FC<{
           className="text-left bg-white border border-zinc-200 hover:border-zinc-400 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-500 flex justify-between">
-            <span>Bayar Gagal / Batal</span><span className="text-[#ed3237]">Detail →</span>
+            <span>Bayar Gagal / Batal</span><span className="text-[var(--pobo-accent)]">Detail →</span>
           </div>
           <div className="text-2xl font-bold text-zinc-900 mt-1">{stats.failedCount}</div>
           <div className="text-[11px] text-red-700 font-semibold mt-0.5">{money(stats.failedTotalIdr)}</div>
@@ -499,7 +499,7 @@ export const AdminDashboard: React.FC<{
           className="col-span-2 text-left bg-zinc-950 text-white border border-zinc-800 hover:border-zinc-600 rounded-xl p-4 transition cursor-pointer"
         >
           <div className="text-xs font-medium text-zinc-400 flex justify-between">
-            <span>Ringkasan Transaksi Pembayaran</span><span className="text-[#ed3237]">Lihat Semua →</span>
+            <span>Ringkasan Transaksi Pembayaran</span><span className="text-[var(--pobo-accent)]">Lihat Semua →</span>
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
             <span>Total <b className="text-lg">{stats.totalTransactions}</b></span>
@@ -516,7 +516,7 @@ export const AdminDashboard: React.FC<{
         <Card className="p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold text-sm text-zinc-900">Transaksi Terbaru (Klik baris untuk detail & aksi)</h3>
-            <button type="button" onClick={() => onNavigate('recap')} className="text-xs font-semibold text-[#ed3237] cursor-pointer">
+            <button type="button" onClick={() => onNavigate('recap')} className="text-xs font-semibold text-[var(--pobo-accent)] cursor-pointer">
               Buka Rekap Lengkap →
             </button>
           </div>
@@ -549,7 +549,7 @@ export const AdminDashboard: React.FC<{
         <SectionHeader
           title={`Event aktif (${active.length})`}
           action={
-            <button type="button" onClick={() => onNavigate('events')} className="text-sm font-semibold text-[#ed3237] cursor-pointer">
+            <button type="button" onClick={() => onNavigate('events')} className="text-sm font-semibold text-[var(--pobo-accent)] cursor-pointer">
               Kelola event →
             </button>
           }

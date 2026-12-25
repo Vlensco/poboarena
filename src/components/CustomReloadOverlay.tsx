@@ -136,7 +136,7 @@ export const CustomReloadOverlay: React.FC<CustomReloadOverlayProps> = ({
           aria-hidden="true"
           className="fixed top-0 inset-x-0 h-[3px] z-[80] overflow-hidden bg-[#0d0d0f]/40 pointer-events-none"
         >
-          <div className="h-full bg-[#ed3237] pobo-reload-bar-thumb" />
+          <div className="h-full bg-[var(--pobo-accent)] pobo-reload-bar-thumb" />
         </div>
       )}
 
@@ -150,7 +150,7 @@ export const CustomReloadOverlay: React.FC<CustomReloadOverlayProps> = ({
           }}
         >
           <div className="flex items-center gap-2 sm:gap-2.5 bg-[#0d0d0f] text-white border border-[#2c2e38] shadow-2xl px-3.5 sm:px-4 py-2 max-w-[calc(100vw-24px)]">
-            <span className="w-1.5 h-1.5 bg-[#ed3237] shrink-0" aria-hidden="true" />
+            <span className="w-1.5 h-1.5 bg-[var(--pobo-accent)] shrink-0" aria-hidden="true" />
             <RefreshCw
               className={`w-3.5 h-3.5 text-white shrink-0 ${active ? 'animate-spin' : ''}`}
               strokeWidth={2}

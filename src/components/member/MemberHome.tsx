@@ -326,7 +326,7 @@ export const MemberHome: React.FC = () => {
         <div className="min-w-0 w-full flex-1 space-y-1.5">
           <div className="flex flex-wrap gap-1.5">
             {t.checkedInAt ? (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-[#d12328]">QR Expired · Sudah Check-in</span>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-50 text-[var(--pobo-accent-cta)]">QR Expired · Sudah Check-in</span>
             ) : evtClosed ? (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-zinc-200 text-zinc-700">QR Expired · Selesai</span>
             ) : (
@@ -346,9 +346,9 @@ export const MemberHome: React.FC = () => {
                   href={mapHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-zinc-700 hover:text-[#ed3237] underline decoration-dotted underline-offset-2"
+                  className="inline-flex items-center gap-1.5 text-zinc-700 hover:text-[var(--pobo-accent)] underline decoration-dotted underline-offset-2"
                 >
-                  <MapPin className="w-3.5 h-3.5 text-[#ed3237] shrink-0" />
+                  <MapPin className="w-3.5 h-3.5 text-[var(--pobo-accent)] shrink-0" />
                   <span>{t.venue}</span>
                   <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
@@ -408,11 +408,11 @@ export const MemberHome: React.FC = () => {
           const isMe = `mem-${r.memberId}` === me.id;
           return (
             <li key={r.memberId} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${isMe ? 'bg-red-50' : ''}`}>
-              <span className={`w-7 text-center font-bold ${r.rank <= 3 ? 'text-[#ed3237]' : 'text-zinc-400'}`}>{r.rank}</span>
+              <span className={`w-7 text-center font-bold ${r.rank <= 3 ? 'text-[var(--pobo-accent)]' : 'text-zinc-400'}`}>{r.rank}</span>
               <AvatarWithLightbox name={r.name} src={r.avatarUrl} size={28} />
               <span className="flex-1 truncate">{isMe ? <b>Kamu</b> : r.name} <span className="text-xs text-zinc-400">{POSITION_LABEL[r.position]}</span></span>
               <span className="text-xs text-zinc-500 hidden sm:inline">{r.goals} gol · {r.attended} hadir</span>
-              <span className={`font-bold ${isMe ? 'text-[#ed3237]' : 'text-zinc-900'}`}>{r.points}</span>
+              <span className={`font-bold ${isMe ? 'text-[var(--pobo-accent)]' : 'text-zinc-900'}`}>{r.points}</span>
             </li>
           );
         })}
@@ -443,8 +443,8 @@ export const MemberHome: React.FC = () => {
         <>
           <section className="rounded-2xl overflow-hidden text-white p-5 sm:p-6 relative" style={{ background: 'linear-gradient(155deg,#09090b 55%,#7f1d1d)' }}>
             <div className="flex justify-between items-start">
-              <span className="font-extrabold tracking-tight">POBO<span className="text-[#ed3237]">.</span></span>
-              {FEATURES.pointsSystem && s && <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#ed3237]">#{s.rank} Peringkat</span>}
+              <span className="font-extrabold tracking-tight">POBO<span className="text-[var(--pobo-accent)]">.</span></span>
+              {FEATURES.pointsSystem && s && <span className="text-xs font-bold px-3 py-1 rounded-full bg-[var(--pobo-accent)]">#{s.rank} Peringkat</span>}
             </div>
             <div className="flex items-center gap-4 mt-5">
               <AvatarPicker key={me.avatarUrl || 'none'} me={me} initials={initials} />
@@ -580,7 +580,7 @@ export const MemberHome: React.FC = () => {
             {upcoming ? <TicketCard t={upcoming} compact /> : (
               <div className={`${card} p-4 text-sm text-zinc-500 flex justify-between items-center`}>
                 Belum ada tiket.
-                <button type="button" onClick={() => changeTab('events')} className="text-[#ed3237] font-semibold cursor-pointer">Cari event →</button>
+                <button type="button" onClick={() => changeTab('events')} className="text-[var(--pobo-accent)] font-semibold cursor-pointer">Cari event →</button>
               </div>
             )}
           </section>
@@ -589,7 +589,7 @@ export const MemberHome: React.FC = () => {
             <section className={card}>
               <div className="flex justify-between items-center px-4 pt-4 pb-2">
                 <h2 className="font-bold text-zinc-900">Leaderboard</h2>
-                <button type="button" onClick={() => changeTab('rank')} className="text-sm text-[#ed3237] font-semibold cursor-pointer">Lihat semua</button>
+                <button type="button" onClick={() => changeTab('rank')} className="text-sm text-[var(--pobo-accent)] font-semibold cursor-pointer">Lihat semua</button>
               </div>
               <RankList limit={3} />
             </section>
@@ -624,19 +624,19 @@ export const MemberHome: React.FC = () => {
                       href={gmaps}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-zinc-600 hover:text-[#ed3237] underline decoration-dotted mt-0.5"
+                      className="inline-flex items-center gap-1 text-xs text-zinc-600 hover:text-[var(--pobo-accent)] underline decoration-dotted mt-0.5"
                     >
-                      <MapPin className="w-3 h-3 text-[#ed3237]" /> {e.venue} <ExternalLink className="w-3 h-3" />
+                      <MapPin className="w-3 h-3 text-[var(--pobo-accent)]" /> {e.venue} <ExternalLink className="w-3 h-3" />
                     </a>
                   ) : (
                     <p className="text-xs text-zinc-500">{e.venue}</p>
                   )}
-                  <div className="mt-2 h-1.5 bg-zinc-100 rounded-full overflow-hidden max-w-xs"><div className="h-full bg-[#ed3237]" style={{ width: `${cap ? Math.min(100, (filled / cap) * 100) : 0}%` }} /></div>
+                  <div className="mt-2 h-1.5 bg-zinc-100 rounded-full overflow-hidden max-w-xs"><div className="h-full bg-[var(--pobo-accent)]" style={{ width: `${cap ? Math.min(100, (filled / cap) * 100) : 0}%` }} /></div>
                   <p className="text-xs text-zinc-500 mt-1">
                     {filled}/{cap} {isTournament ? 'tim' : 'slot'} · {formatEventPrice(e.price, e.country || 'id')} {isTournament ? '/ tim' : ''}
                   </p>
                 </div>
-                <button type="button" onClick={() => triggerEventJoin(e)} className="min-h-[44px] px-5 rounded-xl bg-[#ed3237] hover:bg-[#d12328] text-white font-semibold text-sm cursor-pointer">
+                <button type="button" onClick={() => triggerEventJoin(e)} className="min-h-[44px] px-5 rounded-xl bg-[var(--pobo-accent)] hover:bg-[var(--pobo-accent-cta)] text-white font-semibold text-sm cursor-pointer">
                   {isTournament ? 'Daftarkan / Gabung Tim' : 'Daftar'}
                 </button>
               </div>
@@ -666,7 +666,7 @@ export const MemberHome: React.FC = () => {
                 type="button"
                 onClick={() => void runAiFaceSort()}
                 disabled={aiMatching || scopedPhotos.length === 0}
-                className="min-h-[40px] px-4 rounded-xl bg-[#ed3237] hover:bg-[#d12328] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+                className="min-h-[40px] px-4 rounded-xl bg-[var(--pobo-accent)] hover:bg-[var(--pobo-accent-cta)] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
               >
                 <ScanFace className="w-4 h-4" />
                 {aiMatching ? aiProgress || 'Memindai wajah…' : 'Cari Foto Wajah Saya'}
@@ -710,7 +710,7 @@ export const MemberHome: React.FC = () => {
                       onClick={() => changePhotoEvent(g.eventId)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         selectedPhotoEventId === g.eventId
-                          ? 'bg-[#ed3237] text-white'
+                          ? 'bg-[var(--pobo-accent)] text-white'
                           : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
                       }`}
                     >
@@ -730,7 +730,7 @@ export const MemberHome: React.FC = () => {
                         href={ev.driveFolderUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-[#ed3237] hover:underline"
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--pobo-accent)] hover:underline"
                       >
                         {ev.title} <ExternalLink className="w-3 h-3" />
                       </a>
@@ -839,7 +839,7 @@ export const MemberHome: React.FC = () => {
                           <div className="font-bold text-sm text-zinc-900 line-clamp-1">{evt.title}</div>
                           <div className="text-xs text-zinc-500">{evt.date} · {evt.venue}</div>
                         </div>
-                        <div className="pt-2 text-xs font-semibold text-[#ed3237] inline-flex items-center gap-1">
+                        <div className="pt-2 text-xs font-semibold text-[var(--pobo-accent)] inline-flex items-center gap-1">
                           <span>Lihat Rekap &amp; Galeri</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </div>
@@ -919,7 +919,7 @@ export const MemberHome: React.FC = () => {
               download={`pobo-foto-${photoLightboxIndex + 1}.jpg`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#d12328] hover:bg-[#b51c20] text-white font-bold uppercase tracking-wider shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold uppercase tracking-wider shrink-0"
             >
               <Download className="w-3.5 h-3.5" /> Unduh Foto
             </a>
@@ -935,7 +935,7 @@ export const MemberHome: React.FC = () => {
             type="button"
             onClick={() => changeTab(key)}
             aria-current={tab === key ? 'page' : undefined}
-            className={`flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[11px] cursor-pointer ${tab === key ? 'text-[#ed3237] font-semibold' : 'text-zinc-500'}`}
+            className={`flex-1 flex flex-col items-center gap-0.5 py-2.5 text-[11px] cursor-pointer ${tab === key ? 'text-[var(--pobo-accent)] font-semibold' : 'text-zinc-500'}`}
           >
             <Icon className="w-5 h-5" /> {label}
           </button>

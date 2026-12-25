@@ -69,7 +69,7 @@ export const AdminFilterDropdown: React.FC<AdminFilterDropdownProps> = ({
           <Filter className="w-4 h-4" strokeWidth={1.75} />
           <span>Filter</span>
           {activeCount > 0 && (
-            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#ed3237] text-white text-[11px] font-bold">
+            <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[var(--pobo-accent)] text-white text-[11px] font-bold">
               {activeCount}
             </span>
           )}
@@ -84,7 +84,7 @@ export const AdminFilterDropdown: React.FC<AdminFilterDropdownProps> = ({
           >
             <div className="px-4 py-3 bg-zinc-950 text-white flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
-                <Filter className="w-3.5 h-3.5 text-[#ed3237]" />
+                <Filter className="w-3.5 h-3.5 text-[var(--pobo-accent)]" />
                 <span>{title}</span>
               </div>
               <button
@@ -103,7 +103,7 @@ export const AdminFilterDropdown: React.FC<AdminFilterDropdownProps> = ({
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-[#ed3237] px-2 py-1.5 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-[var(--pobo-accent)] px-2 py-1.5 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Reset
               </button>

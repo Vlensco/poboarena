@@ -45,14 +45,14 @@ export const Progress: React.FC<{ value: number; max: number }> = ({ value, max 
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div className="h-1.5 bg-zinc-100 rounded-full overflow-hidden" role="progressbar" aria-valuenow={value} aria-valuemax={max}>
-      <div className={`h-full rounded-full ${pct >= 100 ? 'bg-zinc-900' : 'bg-[#ed3237]'}`} style={{ width: `${pct}%` }} />
+      <div className={`h-full rounded-full ${pct >= 100 ? 'bg-zinc-900' : 'bg-[var(--pobo-accent)]'}`} style={{ width: `${pct}%` }} />
     </div>
   );
 };
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 const BTN: Record<BtnVariant, string> = {
-  primary: 'bg-[#ed3237] hover:bg-[#d12328] text-white',
+  primary: 'bg-[var(--pobo-accent)] hover:bg-[var(--pobo-accent-cta)] text-white',
   secondary: 'bg-white hover:bg-zinc-50 text-zinc-900 ring-1 ring-inset ring-zinc-300',
   ghost: 'hover:bg-zinc-100 text-zinc-700',
   danger: 'bg-white hover:bg-red-50 text-red-700 ring-1 ring-inset ring-red-200',
@@ -79,7 +79,7 @@ export const Field: React.FC<{ label: string; children: React.ReactNode; hint?: 
 );
 
 export const inputCls =
-  'min-h-[40px] w-full px-3 rounded-lg border border-zinc-300 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#ed3237]/40 focus:border-[#ed3237]';
+  'min-h-[40px] w-full px-3 rounded-lg border border-zinc-300 bg-white text-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-[color:var(--pobo-accent)]/40 focus:border-[color:var(--pobo-accent)]';
 
 export const Avatar: React.FC<{ name: string; src?: string | null; size?: number }> = ({ name, src, size = 32 }) => (
   <AvatarWithLightbox name={name} src={src} size={size} rounded="full" />

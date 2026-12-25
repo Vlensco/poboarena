@@ -322,7 +322,7 @@ export const EmailOtpModal: React.FC<EmailOtpModalProps> = ({
             <button
               type="submit"
               disabled={inputOtp.length !== 6 || isVerifying || isSending}
-              className="w-full min-h-[44px] bg-[#d12328] hover:bg-[#b51c20] disabled:opacity-45 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-[44px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] disabled:opacity-45 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {isVerifying ? (
                 <>

@@ -92,7 +92,7 @@ export const WaVerifyField: React.FC<Props> = ({ id, value, onChange, verifiedFo
     onVerified(wa);
   };
 
-  const btn = 'shrink-0 px-3 text-xs font-bold uppercase tracking-wider bg-[#d12328] hover:bg-[#b51c20] text-white disabled:opacity-50 cursor-pointer';
+  const btn = 'shrink-0 px-3 text-xs font-bold uppercase tracking-wider bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white disabled:opacity-50 cursor-pointer';
 
   return (
     <div>

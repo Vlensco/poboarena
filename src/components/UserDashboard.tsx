@@ -166,7 +166,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2">
               <div className="flex items-center gap-1.5" aria-hidden="true">
-                <span className="w-8 h-1.5 bg-[#ed3237] pobo-slash-bar inline-block" />
+                <span className="w-8 h-1.5 bg-[var(--pobo-accent)] pobo-slash-bar inline-block" />
                 <span className="w-2.5 h-1.5 bg-[#4b4b52] pobo-slash-bar inline-block" />
               </div>
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -181,7 +181,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               </div>
               <h1 className="pobo-display pobo-scoreboard-code font-bold uppercase text-white">
                 {account.name}
-                <span className="text-[#ed3237]">.</span>
+                <span className="text-[var(--pobo-accent)]">.</span>
               </h1>
             </div>
 
@@ -198,7 +198,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 <span className="pobo-mono text-[10px] uppercase tracking-[0.2em] text-[#8e909c] block">
                   {lang === 'en' ? 'ORDERS' : 'TRANSAKSI'}
                 </span>
-                <span className="pobo-display text-2xl font-bold text-[#ed3237]">
+                <span className="pobo-display text-2xl font-bold text-[var(--pobo-accent)]">
                   {userTransactions.length}
                 </span>
               </div>
@@ -327,14 +327,14 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                             </span>
                             <span className="flex items-center gap-1.5">
                               <MapPin
-                                className="w-3.5 h-3.5 text-[#ed3237]"
+                                className="w-3.5 h-3.5 text-[var(--pobo-accent)]"
                                 strokeWidth={1.75}
                               />
                               <a
                                 href={buildGoogleMapsUrl(evt)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="hover:text-[#ed3237] underline decoration-dotted"
+                                className="hover:text-[var(--pobo-accent)] underline decoration-dotted"
                               >
                                 {evt.venue}
                               </a>
@@ -442,7 +442,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                 <button
                   type="button"
                   onClick={onOpenHome}
-                  className="bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-4 py-2.5 text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
+                  className="bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold px-4 py-2.5 text-xs uppercase tracking-wider transition-colors shrink-0 cursor-pointer"
                 >
                   {copy.breadcrumbEvent}
                 </button>
@@ -527,7 +527,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
                           <button
                             type="button"
                             onClick={() => handleStartJoinPayment(evt)}
-                            className="bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-3.5 py-1.5 text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
+                            className="bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold px-3.5 py-1.5 text-xs uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer"
                           >
                             <CreditCard className="w-3.5 h-3.5 text-white" strokeWidth={1.75} />
                             <span>{copy.buyTicket}</span>

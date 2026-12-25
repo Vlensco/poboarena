@@ -146,10 +146,10 @@ export const MembersPanel: React.FC = () => {
                       <td className={tdCls}>{m.address || '—'}</td>
                       <td className={tdCls}>{mine.filter(r => r.status !== 'cancelled').length}</td>
                       {FEATURES.pointsSystem && (
-                        <td className={`${tdCls} font-bold text-[#ed3237]`}>{s ? `${s.points} · #${s.rank}` : '0'}</td>
+                        <td className={`${tdCls} font-bold text-[var(--pobo-accent)]`}>{s ? `${s.points} · #${s.rank}` : '0'}</td>
                       )}
                       <td className={tdCls}>{m.registeredAt.slice(0, 10)}</td>
-                      <td className={`${tdCls} text-xs font-semibold text-[#ed3237]`}>Detail →</td>
+                      <td className={`${tdCls} text-xs font-semibold text-[var(--pobo-accent)]`}>Detail →</td>
                     </tr>
                   );
                 })}

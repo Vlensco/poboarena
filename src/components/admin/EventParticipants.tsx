@@ -164,7 +164,7 @@ export const EventParticipants: React.FC = () => {
                         <Avatar name={r.name} src={r.avatarUrl} />
                       </div>
                       <div>
-                        <div className="font-medium text-zinc-900 hover:text-[#ed3237] transition-colors">
+                        <div className="font-medium text-zinc-900 hover:text-[var(--pobo-accent)] transition-colors">
                           {r.name} {r.shirtSize && <span className="ml-1 text-[11px] font-semibold text-zinc-500">({r.shirtSize})</span>}
                         </div>
                         <div className="text-xs text-zinc-500">{r.email} · {r.wa}</div>
@@ -187,7 +187,7 @@ export const EventParticipants: React.FC = () => {
                         className="text-left hover:underline cursor-pointer"
                       >
                         <div className="font-semibold text-zinc-900">{r.amount != null ? money(r.amount, r.currency || 'IDR') : '—'}</div>
-                        <div className="text-xs text-[#ed3237]">{r.method || 'Lihat transaksi →'}</div>
+                        <div className="text-xs text-[var(--pobo-accent)]">{r.method || 'Lihat transaksi →'}</div>
                       </button>
                     ) : (
                       <>

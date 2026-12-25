@@ -6,18 +6,20 @@ import { usePoboApp } from '../context/PoboContext';
 import { getCopy } from '../lib/i18n';
 import Link from 'next/link';
 import { PoboLogo } from './PoboLogo';
-import { CONTACT_WA_URL } from '@/lib/contact';
+import { useCms } from './CmsProvider';
+import { pickLang } from '@/lib/cms';
 
 export const SiteFooter: React.FC = () => {
   const { lang, navigateToPage, isAdminLoggedIn, contentTheme } = usePoboApp();
   const copy = getCopy(lang);
-  const paymentLabels = ['QRIS', 'BCA / Mandiri VA', 'E-Wallet', 'Midtrans Snap'];
+  const { theme, footer } = useCms();
+  const paymentLabels = footer.payments;
 
   return (
     <footer className="w-full bg-[var(--pobo-surface)] text-[var(--pobo-ink-muted)] border-t border-[var(--pobo-border)] mt-auto">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
         <div className="space-y-3">
-          <a href="https://pobosportswear.com/" title="POBO Sportswear" className="inline-flex hover:opacity-90 transition">
+          <a href={theme.logoLink} title="POBO Sportswear" className="inline-flex hover:opacity-90 transition">
             <PoboLogo size="sm" variant={contentTheme === 'dark' ? 'light' : 'dark'} />
           </a>
           <p className="text-xs text-[var(--pobo-ink-muted)] leading-relaxed max-w-xs">
@@ -69,17 +71,17 @@ export const SiteFooter: React.FC = () => {
             {copy.footerHelp}
           </h3>
           <ul className="space-y-2 text-xs text-[var(--pobo-ink-muted)]">
-            <li>
-              <a href={CONTACT_WA_URL} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--pobo-ink)] transition">
-                {copy.footerContact}
-              </a>
-            </li>
-            <li>
-              <Link href="/id/terms" className="hover:text-[var(--pobo-ink)] transition">{copy.footerTerms}</Link>
-            </li>
-            <li>
-              <Link href="/id/refund" className="hover:text-[var(--pobo-ink)] transition">{copy.footerRefund}</Link>
-            </li>
+            {footer.help.map((l, i) => (
+              <li key={i}>
+                {l.url.startsWith('/') ? (
+                  <Link href={l.url} className="hover:text-[var(--pobo-ink)] transition">{pickLang(lang, l.label, l.labelEn)}</Link>
+                ) : (
+                  <a href={l.url} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--pobo-ink)] transition">
+                    {pickLang(lang, l.label, l.labelEn)}
+                  </a>
+                )}
+              </li>
+            ))}
           </ul>
         </div>
 
@@ -102,7 +104,7 @@ export const SiteFooter: React.FC = () => {
 
       <div className="border-t border-[var(--pobo-border)] py-4 px-4 sm:px-6 lg:px-10">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--pobo-ink-muted)]">
-          <span>© 2026 POBO Sportswear · POBO Arena. Semua hak dilindungi.</span>
+          {footer.copyright && <span>{footer.copyright}</span>}
         </div>
       </div>
     </footer>

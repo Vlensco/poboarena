@@ -64,7 +64,7 @@ interface TeamStanding {
 const TEAM_DOT_COLORS: Record<TeamKey, string> = {
   green: 'bg-emerald-500',
   orange: 'bg-amber-500',
-  red: 'bg-[#ed3237]',
+  red: 'bg-[var(--pobo-accent)]',
   blue: 'bg-sky-500',
   purple: 'bg-purple-500',
   yellow: 'bg-yellow-400',
@@ -417,7 +417,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
               <h1 className="pobo-display pobo-scoreboard-code font-bold uppercase text-white">
                 {event.title}
-                <span className="text-[#ed3237]">.</span>
+                <span className="text-[var(--pobo-accent)]">.</span>
               </h1>
             </div>
 
@@ -448,7 +448,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                       className={`h-2.5 pobo-slash-bar ${
                         isFilled
                           ? isLastActive
-                            ? 'bg-[#ed3237]'
+                            ? 'bg-[var(--pobo-accent)]'
                             : 'bg-[#10b981]'
                           : 'bg-[#262830]'
                       }`}
@@ -485,11 +485,11 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     href={googleMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 hover:text-[#ed3237] transition-colors max-w-full"
+                    className="inline-flex items-center gap-1 hover:text-[var(--pobo-accent)] transition-colors max-w-full"
                     title="Buka di Google Maps"
                   >
                     <span className="truncate">{event.venue}</span>
-                    <ExternalLink className="w-3 h-3 shrink-0 text-[#ed3237]" strokeWidth={2} />
+                    <ExternalLink className="w-3 h-3 shrink-0 text-[var(--pobo-accent)]" strokeWidth={2} />
                   </a>
                 ) : (
                   event.venue
@@ -500,7 +500,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               <dt className="pobo-mono text-[10px] uppercase tracking-[0.22em] text-[#8e909c]">
                 {isTournament ? 'BIAYA PER TIM' : copy.startsFrom}
               </dt>
-              <dd className="text-sm sm:text-base font-bold text-[#ed3237] pobo-mono mt-0.5">
+              <dd className="text-sm sm:text-base font-bold text-[var(--pobo-accent)] pobo-mono mt-0.5">
                 {formattedPrice}{' '}
                 <span className="text-[11px] text-[#b4b4bc]">
                   {isTournament ? copy.perTeam : isNonFootball ? copy.perParticipant : copy.perPlayer}
@@ -532,7 +532,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     waitingForTeamDraw
                       ? 'border-transparent text-[var(--pobo-ink-muted)] opacity-45 cursor-not-allowed'
                       : isActive
-                        ? 'border-[#ed3237] text-[var(--pobo-ink)] cursor-pointer'
+                        ? 'border-[color:var(--pobo-accent)] text-[var(--pobo-ink)] cursor-pointer'
                         : 'border-transparent text-[var(--pobo-ink-muted)] hover:text-[var(--pobo-ink)] cursor-pointer'
                   }`}
                 >
@@ -557,7 +557,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
         {/* LEFT COLUMN */}
         <div className={`${isJoined ? 'lg:col-span-12' : 'lg:col-span-8'} space-y-8`}>
           {inviteCode && isTournament && !isJoined && !isCompleted && (
-            <div className="pobo-card border-l-[3px] border-l-[#ed3237] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="pobo-card border-l-[3px] border-l-[color:var(--pobo-accent)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="pobo-mono text-[10px] uppercase tracking-[0.2em] text-[var(--pobo-accent-ink)] block">
                   UNDANGAN TIM CAPTAIN · {inviteCode}
@@ -569,7 +569,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => onJoinEvent(event)}
-                className="bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-4 py-2.5 text-xs uppercase tracking-wider shrink-0 cursor-pointer"
+                className="bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold px-4 py-2.5 text-xs uppercase tracking-wider shrink-0 cursor-pointer"
               >
                 {copy.joinByInviteCta}
               </button>
@@ -626,9 +626,9 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                       href={googleMapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 text-[var(--pobo-ink)] hover:text-[#ed3237] underline decoration-dotted underline-offset-2"
+                      className="flex items-center gap-1.5 text-[var(--pobo-ink)] hover:text-[var(--pobo-accent)] underline decoration-dotted underline-offset-2"
                     >
-                      <MapPin className="w-3.5 h-3.5 text-[#ed3237]" strokeWidth={1.75} />
+                      <MapPin className="w-3.5 h-3.5 text-[var(--pobo-accent)]" strokeWidth={1.75} />
                       <span>{event.venue}</span>
                       <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
                     </a>
@@ -661,7 +661,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     href={googleMapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0d0d0f] hover:bg-[#d12328] text-white text-xs font-bold uppercase tracking-wider transition shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0d0d0f] hover:bg-[var(--pobo-accent-cta)] text-white text-xs font-bold uppercase tracking-wider transition shrink-0"
                   >
                     <MapPin className="w-3.5 h-3.5" strokeWidth={1.75} />
                     <span>{lang === 'en' ? 'Open in Google Maps' : 'Buka di Google Maps'}</span>
@@ -683,7 +683,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
           {/* REGISTERED MEMBER BUT TEAM DRAW NOT DONE YET: DISABLE FEATURES & SHOW CLEAR NOTICE */}
           {waitingForTeamDraw && (
-            <div className="pobo-card p-5 sm:p-6 space-y-4 border-l-[4px] border-l-[#ed3237]">
+            <div className="pobo-card p-5 sm:p-6 space-y-4 border-l-[4px] border-l-[color:var(--pobo-accent)]">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1.5">
                   <span className="pobo-mono text-[10px] font-bold uppercase tracking-[0.2em] px-2.5 py-0.5 inline-block bg-[var(--pobo-success-soft)] border border-[var(--pobo-success-border)] text-[var(--pobo-success)]">
@@ -695,7 +695,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                       : 'Fitur Akan Muncul Setelah Pembagian Tim Berhasil'}
                   </h2>
                 </div>
-                <Lock className="w-5 h-5 text-[#ed3237] shrink-0 mt-1" strokeWidth={1.75} />
+                <Lock className="w-5 h-5 text-[var(--pobo-accent)] shrink-0 mt-1" strokeWidth={1.75} />
               </div>
 
               <p className="text-xs sm:text-sm text-[var(--pobo-ink-muted)] leading-relaxed">
@@ -708,7 +708,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => navigateToPage('user')}
-                  className="min-h-[42px] px-4 bg-[#0d0d0f] hover:bg-[#d12328] text-white text-xs font-bold uppercase tracking-wider transition inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[42px] px-4 bg-[#0d0d0f] hover:bg-[var(--pobo-accent-cta)] text-white text-xs font-bold uppercase tracking-wider transition inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>{lang === 'en' ? 'View My QR Ticket' : 'Lihat Tiket QR Saya'}</span>
                   <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -719,7 +719,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
 
           {/* PUBLIC VISITORS: SCHEDULE INFO ONLY (SQUADS/PLAYERS/TOP SCORER/GALLERY UNLOCK AFTER REGISTRATION) */}
           {!canViewMemberDetails && (
-            <div className="pobo-card p-5 sm:p-6 space-y-4 border-l-[3px] border-l-[#ed3237]">
+            <div className="pobo-card p-5 sm:p-6 space-y-4 border-l-[3px] border-l-[color:var(--pobo-accent)]">
               <div className="flex items-start justify-between gap-3 flex-wrap">
                 <div>
                   <span className="pobo-mono text-[10px] uppercase tracking-[0.2em] text-[var(--pobo-accent-ink)] block">
@@ -836,7 +836,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                       <div
                         key={m.id}
                         className={`pobo-card-subtle p-4 ${
-                          isLive ? 'border-l-[3px] border-l-[#ed3237]' : ''
+                          isLive ? 'border-l-[3px] border-l-[color:var(--pobo-accent)]' : ''
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs border-b border-[var(--pobo-border)] pb-2.5 mb-3">
@@ -846,7 +846,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                           <span
                             className={`pobo-mono text-[10px] font-semibold uppercase tracking-[0.15em] px-2 py-0.5 border ${
                               isLive
-                                ? 'bg-[var(--pobo-accent-soft)] text-[var(--pobo-accent-ink)] border-[var(--pobo-accent-border)]'
+                                ? 'bg-[var(--pobo-accent-soft)] text-[var(--pobo-accent-ink)] border-[color:var(--pobo-accent-border)]'
                                 : isFinished
                                   ? 'bg-[var(--pobo-success-soft)] text-[var(--pobo-success)] border-[var(--pobo-success-border)]'
                                   : 'bg-[var(--pobo-surface)] border-[var(--pobo-border)] text-[var(--pobo-ink-muted)]'
@@ -1156,7 +1156,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                       href={event.driveFolderUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="pobo-mono text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 border border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] inline-flex items-center gap-1.5 hover:border-[#ed3237]"
+                      className="pobo-mono text-[11px] font-bold uppercase tracking-wider px-3 py-1.5 border border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] inline-flex items-center gap-1.5 hover:border-[color:var(--pobo-accent)]"
                     >
                       <span>Buka Google Drive</span>
                       <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
@@ -1226,7 +1226,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 </div>
                 <div className="h-1.5 w-full bg-[var(--pobo-border)] overflow-hidden">
                   <div
-                    className="h-full bg-[#ed3237] pobo-slash-bar transition-all duration-300"
+                    className="h-full bg-[var(--pobo-accent)] pobo-slash-bar transition-all duration-300"
                     style={{ width: `${quotaPct}%` }}
                   />
                 </div>
@@ -1277,7 +1277,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
               {/* Ticket Tiers */}
               <div className="space-y-2.5">
                 {isTournament ? (
-                  <div className="p-3.5 border border-[var(--pobo-border-strong)] border-l-[3px] border-l-[#ed3237] bg-[var(--pobo-surface)] space-y-1">
+                  <div className="p-3.5 border border-[var(--pobo-border-strong)] border-l-[3px] border-l-[color:var(--pobo-accent)] bg-[var(--pobo-surface)] space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-xs text-[var(--pobo-ink)] uppercase">
                         Team Slot Pass (1 Tim)
@@ -1297,7 +1297,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                       onClick={() => setSelectedTier('OUTFIELD')}
                       className={`w-full text-left p-3.5 border transition cursor-pointer ${
                         selectedTier === 'OUTFIELD'
-                          ? 'border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] border-l-[3px] border-l-[#ed3237]'
+                          ? 'border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] border-l-[3px] border-l-[color:var(--pobo-accent)]'
                           : 'border-[var(--pobo-border)] bg-[var(--pobo-bg)] hover:border-[var(--pobo-border-strong)]'
                       }`}
                     >
@@ -1321,7 +1321,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                         onClick={() => setSelectedTier('GK')}
                         className={`w-full text-left p-3.5 border transition cursor-pointer ${
                           selectedTier === 'GK'
-                            ? 'border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] border-l-[3px] border-l-[#ed3237]'
+                            ? 'border-[var(--pobo-border-strong)] bg-[var(--pobo-surface)] border-l-[3px] border-l-[color:var(--pobo-accent)]'
                             : 'border-[var(--pobo-border)] bg-[var(--pobo-bg)] hover:border-[var(--pobo-border-strong)]'
                         }`}
                       >
@@ -1340,7 +1340,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                     )}
                   </>
                 ) : (
-                  <div className="p-3.5 border border-[var(--pobo-border-strong)] border-l-[3px] border-l-[#ed3237] bg-[var(--pobo-surface)]">
+                  <div className="p-3.5 border border-[var(--pobo-border-strong)] border-l-[3px] border-l-[color:var(--pobo-accent)] bg-[var(--pobo-surface)]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-xs text-[var(--pobo-ink)] uppercase">
                         {copy.generalTier}
@@ -1384,7 +1384,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onJoinEvent(event)}
-                  className="w-full min-h-[46px] bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-4 text-xs uppercase tracking-[0.14em] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full min-h-[46px] bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold px-4 text-xs uppercase tracking-[0.14em] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>
                     {isTournament ? copy.registerTeamCta : copy.buyTicket}
@@ -1410,7 +1410,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
             <span className="pobo-mono text-[10px] uppercase tracking-[0.18em] text-[#8e909c] block">
               {isTournament ? 'BIAYA PER TIM' : copy.startsFrom}
             </span>
-            <span className="text-base font-bold pobo-mono text-[#ed3237]">
+            <span className="text-base font-bold pobo-mono text-[var(--pobo-accent)]">
               {formattedPrice}{' '}
               <span className="text-[11px] text-[#b4b4bc]">
                 {isTournament ? copy.perTeam : isNonFootball ? copy.perParticipant : copy.perPlayer}
@@ -1420,7 +1420,7 @@ export const EventDetailView: React.FC<EventDetailViewProps> = ({
           <button
             type="button"
             onClick={() => onJoinEvent(event)}
-            className="bg-[#d12328] hover:bg-[#b51c20] text-white font-bold px-5 h-11 text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            className="bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white font-bold px-5 h-11 text-xs uppercase tracking-wider transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>
               {isTournament ? copy.registerTeamCta : copy.buyTicket}

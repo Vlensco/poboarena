@@ -4,6 +4,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Download } from 'lucide-react';
 
+/** The site accent (admin-editable in the CMS) for drawing on canvas, which can't read CSS vars. */
+const accentColor = () =>
+  (typeof window !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--pobo-accent').trim()) || '#ed3237';
+
 export interface TicketQrProps {
   code: string;
   memberName?: string;
@@ -100,7 +104,7 @@ export async function downloadTicketQrPng(opts: {
   // Obsidian header
   ctx.fillStyle = '#0d0d0f';
   ctx.fillRect(20, 20, canvas.width - 40, 110);
-  ctx.fillStyle = '#ed3237';
+  ctx.fillStyle = accentColor();
   ctx.fillRect(20, 126, canvas.width - 40, 6);
 
   ctx.fillStyle = '#ffffff';
@@ -171,7 +175,7 @@ export async function downloadTicketQrPng(opts: {
   ctx.fillText(`No. HP: ${opts.memberPhone || '-'}`, canvas.width / 2, boxY + 88);
 
   if (opts.positionLabel) {
-    ctx.fillStyle = '#ed3237';
+    ctx.fillStyle = accentColor();
     ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
     ctx.fillText(`Posisi: ${opts.positionLabel}`, canvas.width / 2, boxY + 124);
   }
@@ -270,7 +274,7 @@ export const TicketQr: React.FC<TicketQrProps> = ({
           />
           {isExpired && (
             <span className="absolute inset-0 flex flex-col items-center justify-center text-center px-1 rotate-[-12deg]">
-              <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 bg-[#d12328] text-white tracking-wider">
+              <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 bg-[var(--pobo-accent-cta)] text-white tracking-wider">
                 {checkedInAt ? 'QR EXPIRED' : 'INVALID'}
               </span>
               <span className="text-[8px] font-bold uppercase text-zinc-800 mt-0.5 bg-white/90 px-1">
@@ -285,7 +289,7 @@ export const TicketQr: React.FC<TicketQrProps> = ({
             type="button"
             disabled={downloading}
             onClick={e => void handleDownload(e)}
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-[#ed3237] disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-[var(--pobo-accent)] disabled:opacity-50 text-white text-[11px] font-semibold transition cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" strokeWidth={2} />
             <span>{downloading ? 'Mengunduh…' : 'Download QR'}</span>
@@ -301,8 +305,8 @@ export const TicketQr: React.FC<TicketQrProps> = ({
           className="fixed inset-0 z-[80] bg-black/85 flex flex-col items-center justify-center gap-3.5 p-6"
         >
           {isExpired ? (
-            <div className="bg-white p-6 max-w-xs w-full text-center space-y-2 border-t-4 border-[#d12328]">
-              <p className="pobo-display text-2xl font-bold uppercase text-[#d12328]">QR EXPIRED · INVALID</p>
+            <div className="bg-white p-6 max-w-xs w-full text-center space-y-2 border-t-4 border-[color:var(--pobo-accent-cta)]">
+              <p className="pobo-display text-2xl font-bold uppercase text-[var(--pobo-accent-cta)]">QR EXPIRED · INVALID</p>
               <p className="text-xs text-zinc-600">
                 {checkedInAt
                   ? `Tiket ini sudah dipakai check-in pada ${checkedInAt.slice(0, 16)} dan otomatis dinonaktifkan agar tidak dapat dipakai ulang.`
@@ -333,7 +337,7 @@ export const TicketQr: React.FC<TicketQrProps> = ({
               type="button"
               disabled={downloading}
               onClick={e => void handleDownload(e)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#d12328] hover:bg-[#b51c20] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white text-xs font-bold uppercase tracking-wider cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>{downloading ? 'Menyiapkan Gambar…' : 'Download QR (Offline)'}</span>

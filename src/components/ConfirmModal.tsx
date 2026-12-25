@@ -70,7 +70,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             }}
             className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
               isDestructive
-                ? 'bg-[#d12328] hover:bg-[#b51c20] text-white'
+                ? 'bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white'
                 : 'bg-[#0d0d0f] hover:bg-[#23252d] text-white'
             }`}
           >

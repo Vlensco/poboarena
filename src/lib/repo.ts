@@ -4,6 +4,7 @@ import { newTeamInviteCode, newTicketCode } from '@/lib/session';
 import { getMidtransConfigSummary } from '@/lib/midtrans';
 import { isEventCompletelyFull, isSeminarEvent, isTeamTournament, POSITION_LABEL, serverCapacity } from '@/lib/capacity';
 import { computePlayerStats, DEFAULT_POINTS } from '@/lib/points';
+import { sanitizeCms, type CmsConfig } from '@/lib/cms';
 import { createEmptyTeams } from '@/data/initialData';
 import { ALL_TEAM_KEYS, type EventTeamInfo, type LeaderboardRow, type MatchdayEvent, type MemberState, type Player, type PointsConfig, type Position, type TeamKey, type TicketInfo, type UserAccount } from '@/types';
 
@@ -370,4 +371,27 @@ export async function getLeaderboard(): Promise<LeaderboardRow[]> {
   return [...stats.values()]
     .sort((a, b) => b.points - a.points || b.goals - a.goals || b.attended - a.attended)
     .map((s, i) => ({ ...s, rank: i + 1, ...info.get(s.memberId)! }));
+}
+
+// ---------- Site CMS ----------
+const cmsCache = globalThis as unknown as { __poboCms?: CmsConfig };
+
+/** Admin-edited site content, cached in-process (single PM2 instance); saveCms refreshes the cache. */
+export async function getCms(): Promise<CmsConfig> {
+  if (cmsCache.__poboCms) return cmsCache.__poboCms;
+  const [rows] = await (await db()).query<RowDataPacket[]>("SELECT v FROM settings WHERE k='cms'");
+  const v = rows[0]?.v;
+  const cms = sanitizeCms(typeof v === 'string' ? JSON.parse(v) : v);
+  cmsCache.__poboCms = cms;
+  return cms;
+}
+
+export async function saveCms(input: unknown): Promise<CmsConfig> {
+  const cms = sanitizeCms(input);
+  await (await db()).query(
+    "INSERT INTO settings (k, v) VALUES ('cms', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)",
+    [JSON.stringify(cms)]
+  );
+  cmsCache.__poboCms = cms;
+  return cms;
 }

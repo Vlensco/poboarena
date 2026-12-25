@@ -89,7 +89,7 @@ export const RegistrationTab: React.FC<RegistrationTabProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="bg-[#d12328] hover:bg-[#b51c20] text-white px-4 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
+                className="bg-[var(--pobo-accent-cta)] hover:bg-[var(--pobo-accent-cta-hover)] text-white px-4 py-2 text-xs font-bold uppercase tracking-wider cursor-pointer"
               >
                 {copy.resetFilter}
               </button>
