@@ -56,8 +56,8 @@ export async function GET(req: NextRequest) {
     `SELECT l.id, DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i:%s') AS at, l.category, l.level, l.message,
             COALESCE(a.username, CONCAT(m.name, ' <', m.email, '>'), l.actor) AS actor, l.ip, l.path, l.status, l.detail
        FROM activity_log l
-       LEFT JOIN admins a ON l.actor LIKE 'admin #%' AND a.id = CAST(SUBSTRING(l.actor, 8) AS UNSIGNED)
-       LEFT JOIN members m ON l.actor LIKE 'member #%' AND m.id = CAST(SUBSTRING(l.actor, 9) AS UNSIGNED)
+       LEFT JOIN admins a ON l.actor REGEXP '^admin #[0-9]+$' AND a.id = CAST(SUBSTRING(l.actor, 8) AS UNSIGNED)
+       LEFT JOIN members m ON l.actor REGEXP '^member #[0-9]+$' AND m.id = CAST(SUBSTRING(l.actor, 9) AS UNSIGNED)
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY l.id DESC
       LIMIT ${PAGE + 1}`,

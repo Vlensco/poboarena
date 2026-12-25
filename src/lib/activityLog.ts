@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { readSession } from '@/lib/session';
-import { clientIp } from '@/lib/turnstile';
+import { isIP } from 'net';
 
 /**
  * Activity log: one readable line per event in the PM2 log (with WIB time) and a row in
@@ -31,8 +31,24 @@ export function wibTimestamp(d = new Date()): string {
   return new Date(d.getTime() + 7 * 3600_000).toISOString().replace('T', ' ').slice(0, 19);
 }
 
-export function logActivity(e: LogEntry): void {
-  const message = e.message.slice(0, 500);
+// Visitor-typed text must not forge extra log lines or terminal escapes.
+const clean = (s: string | null | undefined, max: number): string | null =>
+  s ? s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').slice(0, max) : null;
+
+/**
+ * Cloudflare's client IP (cf-connecting-ip can be faked by anyone who reaches the server directly),
+ * plus the peer nginx actually saw (last X-Forwarded-For hop), so a forged value is visible.
+ */
+function requestIps(req: Request): { ip: string | null; peer: string | null } {
+  const valid = (v: string | null | undefined) => (v && isIP(v.trim()) ? v.trim() : null);
+  const hops = (req.headers.get('x-forwarded-for') || '').split(',').map(h => h.trim()).filter(Boolean);
+  const peer = valid(hops[hops.length - 1]);
+  return { ip: valid(req.headers.get('cf-connecting-ip')) || valid(hops[0]) || peer, peer };
+}
+
+export function logActivity(raw: LogEntry): void {
+  const e = { ...raw, actor: clean(raw.actor, 190), ip: clean(raw.ip, 64), path: clean(raw.path, 190) };
+  const message = clean(raw.message, 500) || '';
   const parts = [`[${wibTimestamp()} WIB]`, `[${e.level.toUpperCase()}]`, `[${e.category}]`, message];
   if (e.actor) parts.push(`| oleh ${e.actor}`);
   if (e.ip) parts.push(`| ip ${e.ip}`);
@@ -44,7 +60,7 @@ export function logActivity(e: LogEntry): void {
     const pool = await db();
     await pool.query(
       'INSERT INTO activity_log (category, level, message, actor, ip, path, status, detail) VALUES (?,?,?,?,?,?,?,?)',
-      [e.category, e.level, message, e.actor?.slice(0, 190) || null, e.ip?.slice(0, 64) || null, e.path?.slice(0, 190) || null, e.status ?? null, e.detail ? JSON.stringify(e.detail) : null]
+      [e.category, e.level, message, e.actor, e.ip, e.path, e.status ?? null, e.detail ? JSON.stringify(e.detail) : null]
     );
     if (Math.random() < 0.002) {
       await pool.query('DELETE FROM activity_log WHERE created_at < NOW() - INTERVAL ? DAY', [RETENTION_DAYS]);
@@ -124,13 +140,17 @@ export function withLog<A extends unknown[]>(
       body = await req.clone().json().catch(() => null);
     }
     const safe = pickSafe(body);
+    const { ip, peer } = requestIps(req);
+    if (peer && peer !== ip) safe.peer = peer;
     const base = (): Omit<LogEntry, 'level' | 'message'> => {
       const admin = readSession(req, 'admin');
       const member = readSession(req, 'member');
+      // A signed session wins; a typed email/username is only a claim, so it can never look like "admin #N".
+      const claimed = String(safe.identifier || safe.email || '').replace(/^(admin|member) #/i, '? $1 ');
       return {
         category,
-        actor: String(safe.identifier || safe.email || '') || (admin ? `admin #${admin}` : member ? `member #${member}` : null),
-        ip: clientIp(req) || null,
+        actor: admin ? `admin #${admin}` : member ? `member #${member}` : claimed || null,
+        ip,
         path: `${req.method} ${path}`,
       };
     };
