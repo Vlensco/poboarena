@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Monitor, MonitorPlay, Plus, RotateCcw, Smartphone, Trash2, X } from 'lucide-react';
+import { CMS_MSG } from '@/components/CmsProvider';
 import { usePoboApp } from '@/context/PoboContext';
 import { TRANSLATIONS } from '@/lib/i18n';
 import {
@@ -18,6 +19,7 @@ import {
 import { Button, Card, Field, SectionHeader, inputCls } from './ui';
 
 type Tab = 'home' | 'text' | 'links' | 'theme' | 'pages';
+type PolicyKey = 'terms' | 'refund';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'home', label: 'Halaman depan' },
   { key: 'text', label: 'Teks situs' },
@@ -169,7 +171,7 @@ const LinkListEditor: React.FC<{
 };
 
 // ---------- tabs ----------
-const HomeTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void }> = ({ cms, set }) => {
+const HomeTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void; onFocusBlock: (id: string) => void }> = ({ cms, set, onFocusBlock }) => {
   const blocks = cms.home.blocks;
   const setBlocks = (b: CmsBlock[]) => set({ ...cms, home: { blocks: b } });
   const patch = (i: number, p: Partial<CmsBlock>) => setBlocks(blocks.map((b, j) => (j === i ? { ...b, ...p } : b)));
@@ -180,7 +182,8 @@ const HomeTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void }> = ({ cm
         pengunjung memilih bahasa EN (kosongkan untuk memakai teks Indonesia).
       </p>
       {blocks.map((b, i) => (
-        <Card key={b.id} className={`p-4 ${b.visible ? '' : 'opacity-60'}`}>
+        <div key={b.id} onFocusCapture={() => onFocusBlock(b.id)} onClick={() => onFocusBlock(b.id)}>
+        <Card className={`p-4 ${b.visible ? '' : 'opacity-60'}`}>
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="text-sm font-semibold text-zinc-900">
               {i + 1}. {BLOCK_LABEL[b.type]}
@@ -241,6 +244,7 @@ const HomeTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void }> = ({ cm
             </div>
           )}
         </Card>
+        </div>
       ))}
       {blocks.length < 30 && (
         <div className="flex flex-wrap gap-2">
@@ -445,8 +449,12 @@ const ThemeTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void }> = ({ c
   );
 };
 
-const PagesTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void }> = ({ cms, set }) => {
-  const [page, setPage] = useState<'terms' | 'refund'>('terms');
+const PagesTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void; page: PolicyKey; setPage: (p: PolicyKey) => void }> = ({
+  cms,
+  set,
+  page,
+  setPage,
+}) => {
   const p = cms.pages[page];
   const setP = (patch: Partial<CmsPolicy>) => set({ ...cms, pages: { ...cms.pages, [page]: { ...p, ...patch } } });
   const sections = p.sections;
@@ -504,6 +512,104 @@ const PagesTab: React.FC<{ cms: CmsConfig; set: (c: CmsConfig) => void }> = ({ c
   );
 };
 
+const DEVICE_WIDTH = { desktop: 1280, mobile: 390 } as const;
+
+/**
+ * The real site in an iframe, fed the unsaved draft over postMessage (see CmsProvider),
+ * so every edit shows up immediately; nothing is public until "Simpan & tayangkan".
+ */
+const LivePreview: React.FC<{ cms: CmsConfig; path: string; focusId: string | null; dirty: boolean; onClose?: () => void }> = ({
+  cms,
+  path,
+  focusId,
+  dirty,
+  onClose,
+}) => {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const latest = useRef(cms);
+  const [device, setDevice] = useState<keyof typeof DEVICE_WIDTH>('desktop');
+  const [size, setSize] = useState({ w: 600, h: 700 });
+  latest.current = cms;
+
+  const post = (msg: Record<string, unknown>) => frame.current?.contentWindow?.postMessage(msg, window.location.origin);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setSize({ w: entry.contentRect.width, h: entry.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.source === frame.current?.contentWindow && e.data?.type === CMS_MSG.ready) {
+        post({ type: CMS_MSG.draft, cms: latest.current });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => post({ type: CMS_MSG.draft, cms }), 120);
+    return () => clearTimeout(t);
+  }, [cms]);
+
+  useEffect(() => {
+    if (focusId) post({ type: CMS_MSG.focus, id: focusId });
+  }, [focusId]);
+
+  const deviceW = DEVICE_WIDTH[device];
+  const scale = Math.min(1, size.w / deviceW);
+
+  return (
+    <div className="flex flex-col h-full rounded-xl border border-zinc-200 bg-white overflow-hidden">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-zinc-200 bg-zinc-50">
+        <span className="text-xs font-semibold text-zinc-700">Pratinjau langsung</span>
+        <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${dirty ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+          {dirty ? 'Draf, belum tayang' : 'Sama dengan yang tayang'}
+        </span>
+        <div className="ml-auto flex items-center gap-1">
+          {(['desktop', 'mobile'] as const).map(d => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setDevice(d)}
+              aria-label={d === 'desktop' ? 'Tampilan desktop' : 'Tampilan HP'}
+              aria-pressed={device === d}
+              className={`p-1.5 rounded-md cursor-pointer ${device === d ? 'bg-zinc-900 text-white' : 'text-zinc-500 hover:bg-zinc-200'}`}
+            >
+              {d === 'desktop' ? <Monitor className="w-4 h-4" /> : <Smartphone className="w-4 h-4" />}
+            </button>
+          ))}
+          {onClose && (
+            <button type="button" onClick={onClose} aria-label="Tutup pratinjau" className="p-1.5 rounded-md text-zinc-500 hover:bg-zinc-200 cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+      <div ref={box} className="relative flex-1 min-h-0 overflow-hidden bg-zinc-200">
+        <iframe
+          ref={frame}
+          src={path}
+          title="Pratinjau situs"
+          className="absolute top-0 bg-white border-0"
+          style={{
+            width: deviceW,
+            height: size.h / scale,
+            left: Math.max(0, (size.w - deviceW * scale) / 2),
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
 /** Superadmin-only site editor: homepage layout, all texts, menus/links, colors/logos/SEO and policy pages. */
 export const CmsPanel: React.FC = () => {
   const { showToast, adminProfile } = usePoboApp();
@@ -512,6 +618,9 @@ export const CmsPanel: React.FC = () => {
   const [saved, setSaved] = useState<CmsConfig | null>(null);
   const [cms, setCms] = useState<CmsConfig | null>(null);
   const [saving, setSaving] = useState(false);
+  const [policyPage, setPolicyPage] = useState<PolicyKey>('terms');
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const isSuper = adminProfile?.role === 'superadmin';
 
   useEffect(() => {
@@ -565,15 +674,18 @@ export const CmsPanel: React.FC = () => {
     showToast('success', 'Perubahan tampilan situs disimpan dan langsung tayang.', 'CMS');
   };
 
+  const previewPath = tab === 'pages' ? `/id/${policyPage}` : '/id';
+
   return (
-    <div className="max-w-5xl">
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:gap-6">
+    <div className="min-w-0">
       <SectionHeader
         title="Tampilan situs (CMS)"
         subtitle="Ubah isi, susunan, dan tampilan situs tanpa bantuan developer. Perubahan tayang setelah disimpan."
         action={
-          <a href="/id" target="_blank" rel="noopener noreferrer" className="text-sm text-zinc-500 hover:text-zinc-900 underline">
-            Lihat situs
-          </a>
+          <Button className="xl:hidden" onClick={() => setPreviewOpen(true)}>
+            <MonitorPlay className="w-4 h-4" /> Pratinjau langsung
+          </Button>
         }
       />
       <div className="flex gap-1 overflow-x-auto border-b border-zinc-200 mb-5" role="tablist">
@@ -597,11 +709,11 @@ export const CmsPanel: React.FC = () => {
         <p className="text-sm text-zinc-500">Memuat…</p>
       ) : (
         <>
-          {tab === 'home' && <HomeTab cms={cms} set={setCms} />}
+          {tab === 'home' && <HomeTab cms={cms} set={setCms} onFocusBlock={setFocusId} />}
           {tab === 'text' && <TextTab cms={cms} set={setCms} />}
           {tab === 'links' && <LinksTab cms={cms} set={setCms} />}
           {tab === 'theme' && <ThemeTab cms={cms} set={setCms} />}
-          {tab === 'pages' && <PagesTab cms={cms} set={setCms} />}
+          {tab === 'pages' && <PagesTab cms={cms} set={setCms} page={policyPage} setPage={setPolicyPage} />}
         </>
       )}
 
@@ -614,6 +726,27 @@ export const CmsPanel: React.FC = () => {
           {saving ? 'Menyimpan…' : 'Simpan & tayangkan'}
         </Button>
       </div>
+    </div>
+      {cms && (
+        <div
+          className={
+            previewOpen
+              ? 'fixed inset-0 z-50 bg-black/60 p-2 sm:p-4 flex'
+              : 'hidden xl:block sticky top-4 h-[calc(100vh-2rem)]'
+          }
+        >
+          <div className="flex-1 h-full min-w-0">
+            <LivePreview
+              key={previewPath}
+              cms={cms}
+              path={previewPath}
+              focusId={focusId}
+              dirty={dirty}
+              onClose={previewOpen ? () => setPreviewOpen(false) : undefined}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

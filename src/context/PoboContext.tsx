@@ -49,6 +49,7 @@ import { CustomReloadOverlay } from '@/components/CustomReloadOverlay';
 import { SiteFooter } from '@/components/SiteFooter';
 import { MandatoryAvatarGate } from '@/components/MandatoryAvatarGate';
 import { resizeImage } from '@/components/admin/EventPhotos';
+import { useCms } from '@/components/CmsProvider';
 
 export type PageRoute = 'home' | 'archive' | 'user' | 'admin' | 'live-preview';
 
@@ -215,6 +216,8 @@ export function usePoboApp(): PoboContextValue {
 }
 
 export const PoboAppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Re-render the app (and every getCopy() caller under it) when CMS content changes, e.g. in the live preview.
+  useCms();
   const router = useRouter();
   const pathname = usePathname();
 

@@ -60,30 +60,31 @@ export const HomePage: React.FC<HomePageProps> = ({
       />
 
       <main className="w-full flex-1 pb-12">
-        {home.blocks.filter(b => b.visible).map(b =>
-          b.type !== 'events' ? (
-            <HomeBlock key={b.id} block={b} lang={lang} />
-          ) : (
-        <RegistrationTab
-          key={b.id}
-          country={country}
-          lang={lang}
-          event={event}
-          eventsList={eventsList}
-          onSelectEvent={onSelectEvent}
-          onJoinEvent={onJoinEvent}
-          onOpenEventPopup={onOpenEventPopup || onJoinEvent}
-          onOpenEventDetail={onOpenEventDetail}
-          onOpenArchive={() => onNavigatePage('archive')}
-          confirmed={confirmed}
-          waiting={waiting}
-          currentUser={currentUser}
-          isAnyModalOpen={isAnyModalOpen}
-          onOpenLogin={onOpenLogin}
-          onOpenUserDashboard={() => onNavigatePage('user')}
-        />
-          )
-        )}
+        {home.blocks.filter(b => b.visible).map(b => (
+          <div key={b.id} id={`cms-block-${b.id}`} className="scroll-mt-16">
+            {b.type !== 'events' ? (
+              <HomeBlock block={b} lang={lang} />
+            ) : (
+              <RegistrationTab
+                country={country}
+                lang={lang}
+                event={event}
+                eventsList={eventsList}
+                onSelectEvent={onSelectEvent}
+                onJoinEvent={onJoinEvent}
+                onOpenEventPopup={onOpenEventPopup || onJoinEvent}
+                onOpenEventDetail={onOpenEventDetail}
+                onOpenArchive={() => onNavigatePage('archive')}
+                confirmed={confirmed}
+                waiting={waiting}
+                currentUser={currentUser}
+                isAnyModalOpen={isAnyModalOpen}
+                onOpenLogin={onOpenLogin}
+                onOpenUserDashboard={() => onNavigatePage('user')}
+              />
+            )}
+          </div>
+        ))}
       </main>
     </div>
   );

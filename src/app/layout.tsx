@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { PoboAppProvider } from '@/context/PoboContext';
 import { CmsProvider } from '@/components/CmsProvider';
-import { cmsThemeCss, DEFAULT_CMS, type CmsConfig } from '@/lib/cms';
+import { DEFAULT_CMS, type CmsConfig } from '@/lib/cms';
 import { getCms } from '@/lib/repo';
 
 // Content comes from the admin CMS, so every request reads the current version.
@@ -33,7 +33,6 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await loadCms();
-  const themeCss = cmsThemeCss(cms.theme);
   return (
     <html lang="id">
       <head>
@@ -45,7 +44,6 @@ export default async function RootLayout({
         />
       </head>
       <body className="bg-[#0d0d0f] text-[#111113] font-sans antialiased min-h-screen selection:bg-[var(--pobo-accent)] selection:text-white">
-        {themeCss && <style dangerouslySetInnerHTML={{ __html: themeCss }} />}
         <CmsProvider value={cms}>
           <PoboAppProvider>{children}</PoboAppProvider>
         </CmsProvider>
