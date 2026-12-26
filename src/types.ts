@@ -129,6 +129,10 @@ export interface UserAccount {
   shirtSize?: string;
   address: string;
   avatarUrl?: string;
+  /** POBO-NF123: shown on the member card, scanned at the venue for check-in. */
+  memberCode?: string;
+  /** Set the first time an admin scanned this member in person. */
+  verifiedAt?: string;
   registeredAt: string;
   ticketId?: string;
   joinedEventIds?: string[];

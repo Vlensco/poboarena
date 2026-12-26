@@ -1,6 +1,7 @@
-import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise';
+import mysql, { type Pool, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
 import type { MatchdayEvent } from '@/types';
 import { hashPassword } from './session';
+import { suggestMemberCode } from './memberCode';
 
 const g = globalThis as typeof globalThis & { __poboPool?: Pool; __poboSchema?: Promise<void> };
 
@@ -190,6 +191,14 @@ async function ensureSchema(): Promise<void> {
   if (!(await hasColumn('payments', 'team_name'))) {
     await pool().query('ALTER TABLE payments ADD COLUMN team_name VARCHAR(120) NULL AFTER position');
   }
+  if (!(await hasColumn('members', 'member_code'))) {
+    await pool().query(
+      'ALTER TABLE members ADD COLUMN member_code VARCHAR(16) NULL UNIQUE AFTER id, ADD COLUMN verified_at DATETIME NULL, ADD COLUMN verified_by VARCHAR(80) NULL'
+    );
+  }
+  // Every member gets a POBO-XX123 ID; covers members from before the column existed.
+  const [noCode] = await pool().query<RowDataPacket[]>('SELECT id, name FROM members WHERE member_code IS NULL');
+  for (const m of noCode) await assignMemberCode(Number(m.id), String(m.name));
   // First run only: seed the demo events so the site isn't empty. The flag keeps an admin-emptied list empty.
   const [seeded] = await pool().query<RowDataPacket[]>("SELECT 1 FROM settings WHERE k='events_seeded'");
   if (!seeded.length) {
@@ -217,6 +226,22 @@ export async function db(): Promise<Pool> {
   if (!g.__poboSchema) g.__poboSchema = ensureSchema().catch(e => { g.__poboSchema = undefined; throw e; });
   await g.__poboSchema;
   return pool();
+}
+
+/** Gives a member without an ID a POBO-<initials><digits> one; retries on a taken code. Returns the code. */
+export async function assignMemberCode(memberId: number, name: string): Promise<string | null> {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      const code = suggestMemberCode(name, attempt);
+      const [res] = await pool().query<ResultSetHeader>('UPDATE members SET member_code=? WHERE id=? AND member_code IS NULL', [code, memberId]);
+      if (res.affectedRows === 1) return code;
+      const [cur] = await pool().query<RowDataPacket[]>('SELECT member_code FROM members WHERE id=?', [memberId]);
+      return cur[0]?.member_code ?? null; // someone else already assigned it (or no such member)
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'ER_DUP_ENTRY') throw e;
+    }
+  }
+  return null;
 }
 
 export async function saveEvent(evt: MatchdayEvent): Promise<void> {

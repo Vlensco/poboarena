@@ -18,6 +18,7 @@ interface ScanResult {
     email: string;
     wa: string;
     avatarUrl?: string;
+    memberCode?: string;
     position: string;
     eventTitle: string;
     checkedInAt: string | null;
@@ -234,9 +235,12 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
               <Phone className="w-3.5 h-3.5 shrink-0 opacity-85" />
               <span>{item.member.wa || '-'}</span>
             </div>
-            <div className="text-[11px] opacity-85 truncate">
-              {POSITION_LABEL[item.member.position as Position] || item.member.position} · {item.member.eventTitle}
-            </div>
+            {item.member.memberCode && <div className="pobo-mono text-xs font-bold opacity-95">{item.member.memberCode}</div>}
+            {item.member.eventTitle && (
+              <div className="text-[11px] opacity-85 truncate">
+                {POSITION_LABEL[item.member.position as Position] || item.member.position} · {item.member.eventTitle}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -299,7 +303,7 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
             <video ref={videoRef} muted playsInline className={`w-full h-full object-cover ${isCameraOn ? '' : 'hidden'}`} />
             {!isCameraOn && (
               <div className="absolute inset-0 flex items-center justify-center text-white/60 text-sm p-6 text-center">
-                Kamera mati. Tekan &quot;Nyalakan Kamera&quot; lalu arahkan ke QR tiket peserta.
+                Kamera mati. Tekan &quot;Nyalakan Kamera&quot; lalu arahkan ke QR tiket atau QR ID member.
               </div>
             )}
             {isCameraOn && <div className="absolute inset-[18%] border-2 border-white/80 pointer-events-none" />}
@@ -331,12 +335,12 @@ export const CheckinScanner: React.FC<{ eventId?: string }> = ({ eventId: fixedE
             }}
             className="flex gap-2 max-w-md"
           >
-            <label htmlFor="manual-ticket" className="sr-only">Kode tiket</label>
+            <label htmlFor="manual-ticket" className="sr-only">Kode tiket atau ID member</label>
             <input
               id="manual-ticket"
               value={manualCode}
               onChange={e => setManualCode(e.target.value)}
-              placeholder="Ketik kode tiket, mis. PB-ABCD123456"
+              placeholder="Kode tiket (PB-…) atau ID member (POBO-…)"
               className="flex-1 min-w-0 min-h-[44px] px-3 border border-[var(--pobo-border)] bg-[var(--pobo-surface)] text-[var(--pobo-ink)] pobo-mono text-sm uppercase rounded-lg"
             />
             <button type="submit" className="shrink-0 min-h-[44px] px-4 border border-[var(--pobo-border-strong)] font-bold text-xs uppercase rounded-lg cursor-pointer">

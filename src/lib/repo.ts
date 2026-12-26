@@ -1,5 +1,5 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import { db } from '@/lib/db';
+import { assignMemberCode, db } from '@/lib/db';
 import { newTeamInviteCode, newTicketCode } from '@/lib/session';
 import { getMidtransConfigSummary } from '@/lib/midtrans';
 import { isEventCompletelyFull, isSeminarEvent, isTeamTournament, POSITION_LABEL, serverCapacity } from '@/lib/capacity';
@@ -21,6 +21,8 @@ export interface MemberRow extends RowDataPacket {
   password_hash: string | null;
   auth_provider: 'manual' | 'google';
   avatar_url: string | null;
+  member_code: string | null;
+  verified_at: string | null;
   created_at: string;
 }
 
@@ -37,6 +39,8 @@ export function memberToAccount(m: MemberRow, joinedEventIds: string[] = []): Us
     shirtSize: m.shirt_size || undefined,
     address: m.address,
     avatarUrl: m.avatar_url || undefined,
+    memberCode: m.member_code || undefined,
+    verifiedAt: m.verified_at || undefined,
     registeredAt: m.created_at,
     joinedEventIds,
   };
@@ -286,6 +290,7 @@ export async function getMemberState(memberId: number): Promise<MemberState | nu
   const pool = await db();
   const [mRows] = await pool.query<MemberRow[]>('SELECT * FROM members WHERE id=?', [memberId]);
   if (!mRows[0]) return null;
+  if (!mRows[0].member_code) mRows[0].member_code = await assignMemberCode(memberId, mRows[0].name);
 
   // Pick up pending payments that finished after the Snap popup closed (QRIS / VA).
   const [pending] = await pool.query<RowDataPacket[]>(

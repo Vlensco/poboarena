@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  BadgeCheck,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +36,7 @@ import { ALL_TEAM_KEYS, type MatchdayEvent, type TicketInfo } from '@/types';
 import { AvatarWithLightbox } from '../AvatarLightbox';
 import { TicketQr } from '../TicketQr';
 import { AvatarPicker, ProfileEditor } from './ProfileEditor';
+import { MemberIdCard } from './MemberIdCard';
 import { TEAM_HEX } from '../admin/EventTeams';
 
 // Hidden by default so AI face auto-sort & points/loyalty can be offered as premium upgrades later.
@@ -450,6 +452,12 @@ export const MemberHome: React.FC = () => {
               <AvatarPicker key={me.avatarUrl || 'none'} me={me} initials={initials} />
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-2xl font-extrabold truncate">{me.name}</h1>
+                {me.memberCode && (
+                  <p className="pobo-mono text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    {me.memberCode}
+                    {me.verifiedAt && <BadgeCheck className="w-3.5 h-3.5 text-emerald-400" aria-label="Terverifikasi" />}
+                  </p>
+                )}
                 <p className="text-sm text-zinc-400">
                   {POSITION_LABEL[me.position]} · {me.address || '—'} {me.shirtSize ? `· Size ${me.shirtSize}` : ''} · {s?.events ?? tickets.length} event
                 </p>
@@ -487,6 +495,8 @@ export const MemberHome: React.FC = () => {
               </div>
             )}
           </section>
+
+          <MemberIdCard me={me} />
 
           <ProfileEditor key={me.id} me={me} />
 

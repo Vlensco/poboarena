@@ -34,7 +34,7 @@ export const MembersPanel: React.FC = () => {
     m =>
       (posFilter === 'all' || m.position === posFilter) &&
       (shirtFilter === 'all' || (m.shirtSize || '').toUpperCase() === shirtFilter) &&
-      (!needle || [m.name, m.email, m.wa, m.address].some(v => v?.toLowerCase().includes(needle)))
+      (!needle || [m.name, m.email, m.wa, m.address, m.memberCode].some(v => v?.toLowerCase().includes(needle)))
   );
   const statsOf = (id: string) => board?.find(r => `mem-${r.memberId}` === id);
 
@@ -89,7 +89,7 @@ export const MembersPanel: React.FC = () => {
         <div className="relative flex-1 min-w-[200px] max-w-md">
           <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <label htmlFor="m-search" className="sr-only">Cari member</label>
-          <input id="m-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama, email, WA, domisili" className={`${inputCls} pl-9`} />
+          <input id="m-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Cari nama, ID member, email, WA, domisili" className={`${inputCls} pl-9`} />
         </div>
       </div>
       {!adminRecap ? (
@@ -104,6 +104,7 @@ export const MembersPanel: React.FC = () => {
                 <tr>
                   {[
                     'Member',
+                    'ID Member',
                     'WhatsApp',
                     'Tgl Lahir',
                     'Posisi',
@@ -137,6 +138,12 @@ export const MembersPanel: React.FC = () => {
                             <div className="font-medium text-zinc-900">{m.name}</div>
                             <div className="text-xs text-zinc-500">{m.email}</div>
                           </div>
+                        </div>
+                      </td>
+                      <td className={tdCls}>
+                        <div className="font-mono text-xs font-bold text-zinc-900">{m.memberCode || '—'}</div>
+                        <div className="mt-1">
+                          {m.verifiedAt ? <Pill tone="green">Terverifikasi</Pill> : <Pill tone="zinc">Belum</Pill>}
                         </div>
                       </td>
                       <td className={tdCls}>{m.wa}</td>

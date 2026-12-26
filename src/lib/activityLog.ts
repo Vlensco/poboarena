@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
 import { readSession } from '@/lib/session';
-import { isIP } from 'net';
+import { BlockList, isIP } from 'net';
 
 /**
  * Activity log: one readable line per event in the PM2 log (with WIB time) and a row in
@@ -35,15 +35,30 @@ export function wibTimestamp(d = new Date()): string {
 const clean = (s: string | null | undefined, max: number): string | null =>
   s ? s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').slice(0, max) : null;
 
+// Cloudflare's published edge ranges (https://www.cloudflare.com/ips/).
+// shortcut: hardcoded list, update if Cloudflare adds ranges (rare; unknown edges just log the edge IP).
+const CLOUDFLARE = new BlockList();
+for (const c of ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22']) {
+  const [net, bits] = c.split('/');
+  CLOUDFLARE.addSubnet(net, Number(bits), 'ipv4');
+}
+for (const c of ['2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32']) {
+  const [net, bits] = c.split('/');
+  CLOUDFLARE.addSubnet(net, Number(bits), 'ipv6');
+}
+
 /**
- * Cloudflare's client IP (cf-connecting-ip can be faked by anyone who reaches the server directly),
- * plus the peer nginx actually saw (last X-Forwarded-For hop), so a forged value is visible.
+ * The visitor's IP. nginx appends the address it really saw as the last X-Forwarded-For hop;
+ * cf-connecting-ip is trusted only when that hop is a Cloudflare edge, otherwise the header is a
+ * claim anyone hitting the server directly could forge, so it goes to `claimedIp` instead.
  */
-function requestIps(req: Request): { ip: string | null; peer: string | null } {
+function requestIps(req: Request): { ip: string | null; claimedIp: string | null } {
   const valid = (v: string | null | undefined) => (v && isIP(v.trim()) ? v.trim() : null);
   const hops = (req.headers.get('x-forwarded-for') || '').split(',').map(h => h.trim()).filter(Boolean);
   const peer = valid(hops[hops.length - 1]);
-  return { ip: valid(req.headers.get('cf-connecting-ip')) || valid(hops[0]) || peer, peer };
+  const cf = valid(req.headers.get('cf-connecting-ip'));
+  if (peer && cf && CLOUDFLARE.check(peer, isIP(peer) === 6 ? 'ipv6' : 'ipv4')) return { ip: cf, claimedIp: null };
+  return { ip: peer, claimedIp: cf && cf !== peer ? cf : null };
 }
 
 export function logActivity(raw: LogEntry): void {
@@ -140,13 +155,13 @@ export function withLog<A extends unknown[]>(
       body = await req.clone().json().catch(() => null);
     }
     const safe = pickSafe(body);
-    const { ip, peer } = requestIps(req);
-    if (peer && peer !== ip) safe.peer = peer;
+    const { ip, claimedIp } = requestIps(req);
+    if (claimedIp) safe.claimedIp = claimedIp;
     const base = (): Omit<LogEntry, 'level' | 'message'> => {
       const admin = readSession(req, 'admin');
       const member = readSession(req, 'member');
       // A signed session wins; a typed email/username is only a claim, so it can never look like "admin #N".
-      const claimed = String(safe.identifier || safe.email || '').replace(/^(admin|member) #/i, '? $1 ');
+      const claimed = (clean(String(safe.identifier || safe.email || ''), 190) || '').trim().replace(/^(admin|member)\s*#/i, '? $1 ');
       return {
         category,
         actor: admin ? `admin #${admin}` : member ? `member #${member}` : claimed || null,
