@@ -161,10 +161,11 @@ export function withLog<A extends unknown[]>(
       const admin = readSession(req, 'admin');
       const member = readSession(req, 'member');
       // A signed session wins; a typed email/username is only a claim, so it can never look like "admin #N".
-      const claimed = (clean(String(safe.identifier || safe.email || ''), 190) || '').trim().replace(/^(admin|member)\s*#/i, '? $1 ');
+      // Typed by an anonymous caller: always marked "? " so it can never pass for a session identity.
+      const claimed = (clean(String(safe.identifier || safe.email || ''), 180) || '').trim();
       return {
         category,
-        actor: admin ? `admin #${admin}` : member ? `member #${member}` : claimed || null,
+        actor: admin ? `admin #${admin}` : member ? `member #${member}` : claimed ? `? ${claimed}` : null,
         ip,
         path: `${req.method} ${path}`,
       };

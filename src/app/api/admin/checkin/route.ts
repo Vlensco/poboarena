@@ -22,15 +22,13 @@ async function handlePOST(req: NextRequest) {
   let code = '';
   if (memberCode) {
     const [mem] = await pool.query<RowDataPacket[]>(
-      'SELECT id, name, email, wa, avatar_url, member_code, verified_at FROM members WHERE member_code=?',
+      'SELECT id, name, email, wa, avatar_url, member_code FROM members WHERE member_code=?',
       [memberCode]
     );
     const m = mem[0];
     if (!m) {
       return NextResponse.json({ ok: false, result: 'invalid', code: memberCode, message: `ID member "${memberCode}" tidak terdaftar.` });
     }
-    // Scanned in person by an admin: the member counts as verified from now on.
-    await pool.query('UPDATE members SET verified_at=NOW(), verified_by=? WHERE id=? AND verified_at IS NULL', [admin.username, m.id]);
     const [reg] = await pool.query<RowDataPacket[]>('SELECT ticket_code FROM registrations WHERE member_id=? AND event_id=?', [m.id, eventId]);
     if (!reg[0]) {
       return NextResponse.json({
@@ -38,8 +36,8 @@ async function handlePOST(req: NextRequest) {
         result: 'not_eligible',
         code: memberCode,
         message: eventId
-          ? `Member terverifikasi, tapi ${m.name} belum terdaftar di event ini.`
-          : 'Member terverifikasi. Pilih event dulu untuk check-in.',
+          ? `${m.name} belum terdaftar di event ini.`
+          : 'Pilih event dulu untuk check-in.',
         member: { name: m.name, email: m.email, wa: m.wa, avatarUrl: m.avatar_url || undefined, memberCode: m.member_code, position: '', eventTitle: '', checkedInAt: null },
       });
     }
